@@ -26,8 +26,8 @@ export const zh: Record<string, string> = {
     // ---------- 底部控制条 ----------
     'Load Lyrics (.lrc, .srt, .vtt, .ttml) (2)': '载入字幕 (.lrc / .srt / .vtt / .ttml) (2)',
     'Clear Lyrics': '清空字幕',
-    'Increase Lyric Offset (+0.1s)': '字幕提前 0.1s',
-    'Decrease Lyric Offset (-0.1s)': '字幕延后 0.1s',
+    'Increase Lyric Offset (+0.1s)': '字幕延后 0.1s',
+    'Decrease Lyric Offset (-0.1s)': '字幕提前 0.1s',
     'Reset Default Font': '恢复默认字体',
     'Increase Font Size': '增大字号',
     'Decrease Font Size': '减小字号',

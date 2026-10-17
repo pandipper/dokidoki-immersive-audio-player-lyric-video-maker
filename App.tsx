@@ -3,7 +3,7 @@ import {
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX,
   Maximize, Minimize, Upload, Music, FileText, Settings, ImageIcon,
   Repeat, Repeat1, Square, Eye, EyeOff, Video, Download, Film, Type, X, ListMusic, Rewind, FastForward,
-  ChevronUp, ChevronDown, Keyboard, Minus, Crosshair, Magnet, Waves, AudioWaveform, Move, Loader2
+  ChevronUp, ChevronDown, Keyboard, Minus, Crosshair, Magnet, Waves, AudioWaveform, Move, Loader2, LocateFixed
 } from './components/Icons';
 import { AudioMetadata, LyricLine, TabView, VisualSlide, VideoPreset, PlaylistItem, RenderConfig, RenderEngine, FFmpegCodec } from './types';
 import { formatTime, parseLRC, parseSRT, parseTTML, parseVTT } from './utils/parsers';
@@ -78,6 +78,12 @@ function App() {
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [visualSlides, setVisualSlides] = useState<VisualSlide[]>([]);
   const [lyricOffset, setLyricOffset] = useState(0);
+  // 字幕列表是否跟随播放自动滚动。
+  // 用户一旦手动滚动就自动关闭，否则每次换行都会把他拽回当前行，没法往回翻。
+  const [followActive, setFollowActive] = useState(true);
+  const followActiveRef = useRef(true);
+  // 程序滚动的落点。scroll 事件里的 scrollTop 与它一致 → 程序滚的；不一致 → 用户手动滚的。
+  const lastProgrammaticTopRef = useRef<number | null>(null);
 
   // State: 悬浮视频小窗
   const [videoWindowVisible, setVideoWindowVisible] = useState(true);
@@ -618,9 +624,7 @@ function App() {
       return appended;
     });
     setAudioElementKey(prev => prev + 1); // Fresh start for manually loaded audio too
-    if (lyricsContainerRef.current) {
-      lyricsContainerRef.current.scrollTop = 0;
-    }
+    resetLyricFollow();
     if (audioRef.current) {
       audioRef.current.load();
     }
@@ -970,9 +974,7 @@ function App() {
     setLyricOffset(0);
     setCurrentTrackIndex(index);
     // Reset Scroll Position
-    if (lyricsContainerRef.current) {
-      lyricsContainerRef.current.scrollTop = 0;
-    }
+    resetLyricFollow();
 
     // Auto-play logic
     if (autoPlay) {
@@ -1147,7 +1149,10 @@ function App() {
     const env = await ensureSyncEnvelope();
     if (!env) return;
 
-    const hit = findStrongestPeak(env, line.time, syncWindow);
+    // 搜索基准要用「当前实际生效的时间」：用户可能已经用 ±0.1s 做过全局微调，
+    // 若仍按原始 line.time 找峰，会把已经调准的行又吸回旧位置。
+    const baseTime = Math.max(0, line.time + lyricOffset);
+    const hit = findStrongestPeak(env, baseTime, syncWindow);
     if (!hit || !isPeakMeaningful(env, hit)) {
       toast.error(`第 ${lineIndex + 1} 行附近（±${syncWindow.toFixed(1)}s）没有检测到明显有声段，可换一行或调小窗口`);
       return;
@@ -1158,7 +1163,7 @@ function App() {
       lineIndex,
       originalTime: line.time,
       snappedTime: hit.time,
-      offset: hit.time - line.time,
+      offset: hit.time - baseTime,
       strength: hit.strength,
     };
 
@@ -1186,7 +1191,7 @@ function App() {
       setCurrentTime(hit.time);
     }
     toast.success(`第 ${lineIndex + 1} 行吸附：${anchor.offset >= 0 ? '+' : ''}${anchor.offset.toFixed(2)}s`, 1500);
-  }, [lyrics, ensureSyncEnvelope, syncWindow, syncAnchors, computeOffsetsFromAnchors, toast]);
+  }, [lyrics, lyricOffset, ensureSyncEnvelope, syncWindow, syncAnchors, computeOffsetsFromAnchors, toast]);
 
   /** 打开/关闭对齐模式 */
   const handleToggleSyncMode = useCallback(() => {
@@ -1235,7 +1240,7 @@ function App() {
     setSyncOffsets(null);
     setSnapPreview(null);
     setAwaitingSecondAnchor(false);
-    toast.success(`已应用字幕对齐（平均 ${avg >= 0 ? '+' : ''}${avg.toFixed(2)}s）`);
+    toast.success(`已应用字幕对齐（平均 ${avg >= 0 ? '+' : ''}${avg.toFixed(2)}s）`, 2600);
   }, [syncOffsets, toast]);
 
   // 换文件时清空分析结果与锚点（能量包络只对应当前这一条音频）
@@ -1281,6 +1286,24 @@ function App() {
       setCurrentTime(newTime);
     }
   };
+
+  /**
+   * 字幕整体微调（±0.1s）。
+   * 正数 = 每行时间后移，字幕相对音频出现得更晚；负数 = 提前。
+   * 同时弹一条「第 N 行 1.70s → 1.90s」的回执：
+   * 0.1s 的位移在高亮行上基本看不出来，没有回执很容易被误认为按钮失效。
+   */
+  const nudgeLyricOffset = useCallback((delta: number) => {
+    const next = parseFloat((lyricOffset + delta).toFixed(1));
+    setLyricOffset(next);
+    const idx = displayLyricIndex >= 0 ? displayLyricIndex : currentLyricIndex;
+    if (idx < 0 || !lyrics[idx]) return;
+    const base = lyrics[idx].time + (syncOffsets?.[idx] ?? 0);
+    toast.success(
+      `第 ${idx + 1} 行 ${base.toFixed(2)}s → ${(base + next).toFixed(2)}s`,
+      { duration: 1400, id: 'lyric-offset' },
+    );
+  }, [lyricOffset, displayLyricIndex, currentLyricIndex, lyrics, syncOffsets, toast]);
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
@@ -2484,47 +2507,94 @@ function App() {
   }, [stopPlayback]);
 
   // Scroll active lyric into view
-  const scrollToActiveLyric = useCallback(() => {
+  // force=true 时忽略「用户已手动滚动」的暂停状态（用于「定位当前字幕行」按钮）
+  const scrollToActiveLyric = useCallback((force = false) => {
     if (renderConfig.lyricDisplayMode?.startsWith('static-')) return;
-    if (lyricsContainerRef.current) {
-      // Handle start of song (reset to top) for Loops/ Repeats
-      // We use the Ref current time to avoid dependency loop or frequent re-renders
-      const t = audioRef.current?.currentTime || 0;
-      if (currentLyricIndex === -1 && t < 2) {
-        lyricsContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
+    if (!force && !followActiveRef.current) return;
+    const container = lyricsContainerRef.current;
+    if (!container) return;
 
-      if (currentLyricIndex !== -1) {
-        // Use data attribute to find the active lyric element
-        const activeEl = lyricsContainerRef.current.querySelector('[data-lyric-active="true"]') as HTMLElement;
-        if (activeEl) {
-          const container = lyricsContainerRef.current;
+    // 程序滚动一律用瞬时滚动（behavior:'auto'）：
+    // 平滑滚动会持续几百毫秒不停发 scroll 事件，跟用户手动滚动完全无法区分。
+    // 瞬时滚动落地后把实际落点记下来，之后的 scroll 事件只要落点不同就是人滚的。
+    const jumpTo = (top: number) => {
+      container.scrollTo({ top, behavior: 'auto' });
+      lastProgrammaticTopRef.current = container.scrollTop;
+    };
 
-          // Skip if element is hidden
-          if (activeEl.offsetHeight === 0) return;
+    // Handle start of song (reset to top) for Loops/ Repeats
+    // We use the Ref current time to avoid dependency loop or frequent re-renders
+    const t = audioRef.current?.currentTime || 0;
+    if (currentLyricIndex === -1 && t < 2) {
+      jumpTo(0);
+      return;
+    }
 
-          // Use offsetTop (layout position) instead of getBoundingClientRect (visual position)
-          // This avoids issues with CSS transforms like scale-105
-          const elOffsetTop = activeEl.offsetTop;
-          const elHeight = activeEl.offsetHeight;
-          const containerHeight = container.clientHeight;
+    if (currentLyricIndex !== -1) {
+      // Use data attribute to find the active lyric element
+      const activeEl = container.querySelector('[data-lyric-active="true"]') as HTMLElement;
+      if (!activeEl) return;
 
-          // Target: Position based on contentPosition preference
-          let positionRatio = 0.5; // Center default
-          if (renderConfig.contentPosition === 'top') positionRatio = 0.25;
-          if (renderConfig.contentPosition === 'bottom') positionRatio = 0.75;
+      // Skip if element is hidden
+      if (activeEl.offsetHeight === 0) return;
 
-          const targetScrollTop = elOffsetTop - (containerHeight * positionRatio) + (elHeight / 2);
+      // Use offsetTop (layout position) instead of getBoundingClientRect (visual position)
+      // This avoids issues with CSS transforms like scale-105
+      const elOffsetTop = activeEl.offsetTop;
+      const elHeight = activeEl.offsetHeight;
+      const containerHeight = container.clientHeight;
 
-          container.scrollTo({
-            top: targetScrollTop,
-            behavior: 'smooth'
-          });
-        }
-      }
+      // Target: Position based on contentPosition preference
+      let positionRatio = 0.5; // Center default
+      if (renderConfig.contentPosition === 'top') positionRatio = 0.25;
+      if (renderConfig.contentPosition === 'bottom') positionRatio = 0.75;
+
+      jumpTo(elOffsetTop - (containerHeight * positionRatio) + (elHeight / 2));
     }
   }, [currentLyricIndex, preset, renderConfig.contentPosition, renderConfig.marginTopScale, renderConfig.marginBottomScale, renderConfig.lyricDisplayMode]);
+
+  /** 用户手动滚动 → 暂停自动跟随，底部浮出「定位当前字幕行」 */
+  const stopLyricFollow = useCallback(() => {
+    if (!followActiveRef.current) return;
+    // 内容没超出容器时滚不动，不该误判成「用户在翻字幕」
+    const el = lyricsContainerRef.current;
+    if (el && el.scrollHeight <= el.clientHeight + 4) return;
+    followActiveRef.current = false;
+    setFollowActive(false);
+  }, []);
+
+  /**
+   * 滚轮 / 触摸 = 明确的「我要自己翻」意图，直接判定，不看落点。
+   * scroll 事件作为兜底（拖滚动条、键盘翻页），落点与程序落点一致时视为程序滚动。
+   */
+  const handleLyricsWheel = useCallback(() => {
+    stopLyricFollow();
+  }, [stopLyricFollow]);
+
+  const handleLyricsUserScroll = useCallback(() => {
+    const el = lyricsContainerRef.current;
+    if (!el) return;
+    const last = lastProgrammaticTopRef.current;
+    if (last !== null && Math.abs(el.scrollTop - last) <= 2) return; // 就是程序刚滚到的位置
+    stopLyricFollow();
+  }, [stopLyricFollow]);
+
+  /** 恢复自动跟随并立刻回到当前行 */
+  const resumeLyricFollow = useCallback(() => {
+    followActiveRef.current = true;
+    setFollowActive(true);
+    scrollToActiveLyric(true);
+  }, [scrollToActiveLyric]);
+
+  /** 换曲/换字幕时恢复跟随 */
+  const resetLyricFollow = useCallback(() => {
+    followActiveRef.current = true;
+    setFollowActive(true);
+    if (lyricsContainerRef.current) {
+      lyricsContainerRef.current.scrollTop = 0;
+      lastProgrammaticTopRef.current = 0;
+    }
+  }, []);
 
   // Trigger scroll on lyric change
   useEffect(() => {
@@ -3899,6 +3969,9 @@ function App() {
           {lyrics.length > 0 ? (
             <div
               ref={lyricsContainerRef}
+              onScroll={handleLyricsUserScroll}
+              onWheel={handleLyricsWheel}
+              onTouchStart={handleLyricsWheel}
               className={`w-full max-w-5xl max-h-full overflow-y-auto no-scrollbar px-4 md:px-6 space-y-4 md:space-y-6 transition-all duration-500 lyrics-root ${renderConfig.textAlign === 'left' ? 'text-left' : renderConfig.textAlign === 'right' ? 'text-right' : 'text-center'
                 } ${!renderConfig.showLyrics || autoHideLyricsPreview ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
               style={{
@@ -4758,6 +4831,18 @@ function App() {
               )}
             </div>
           )}
+
+          {/* 手动滚动字幕列表后浮出：一键回到正在播放的那一行 */}
+          {lyrics.length > 0 && !followActive && renderConfig.showLyrics && !autoHideLyricsPreview && !syncMode && (
+            <button
+              onClick={resumeLyricFollow}
+              className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold shadow-lg shadow-black/50 transition-colors"
+              title="字幕列表已停止跟随，点这里回到当前播放行"
+            >
+              <LocateFixed size={14} />
+              定位当前字幕行
+            </button>
+          )}
         </div>
 
         {/* Bottom Controls (Player) */}
@@ -4792,6 +4877,7 @@ function App() {
                     aria-label={tr('Seek Progress')}
                     min="0"
                     max={duration || 0}
+                    step="0.01"
                     value={currentTime}
                     onChange={handleSeek}
                     disabled={isRendering}
@@ -4961,25 +5047,28 @@ function App() {
 
                   {/* Lyric Offset Controls */}
                   <div className="flex items-center gap-1 bg-zinc-800/50 rounded-lg px-2 py-1 h-9">
-                    <span className="text-xs text-zinc-300 w-12 text-center font-mono select-none border-r border-white/10 pr-2 mr-1">
+                    <span
+                      className="text-xs text-zinc-300 w-12 text-center font-mono select-none border-r border-white/10 pr-2 mr-1"
+                      title={`字幕整体微调：正值=字幕延后，负值=字幕提前（当前 ${lyricOffset.toFixed(1)}s）`}
+                    >
                       {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s
                     </span>
                     <div className="flex flex-col -my-1 h-full justify-center">
                       <button
-                        onClick={() => setLyricOffset(prev => parseFloat((prev + 0.1).toFixed(1)))}
-                        className="text-zinc-400 hover:text-white flex items-center justify-center h-3.5 w-4 hover:bg-white/10 rounded-sm transition-colors"
+                        onClick={() => nudgeLyricOffset(0.1)}
+                        className="text-zinc-400 hover:text-white flex items-center justify-center h-4 w-6 hover:bg-white/10 rounded transition-colors"
                         title={tr('Increase Lyric Offset (+0.1s)')}
                         disabled={isRendering}
                       >
-                        <ChevronUp size={12} />
+                        <ChevronUp size={13} />
                       </button>
                       <button
-                        onClick={() => setLyricOffset(prev => parseFloat((prev - 0.1).toFixed(1)))}
-                        className="text-zinc-400 hover:text-white flex items-center justify-center h-3.5 w-4 hover:bg-white/10 rounded-sm transition-colors"
+                        onClick={() => nudgeLyricOffset(-0.1)}
+                        className="text-zinc-400 hover:text-white flex items-center justify-center h-4 w-6 hover:bg-white/10 rounded transition-colors"
                         title={tr('Decrease Lyric Offset (-0.1s)')}
                         disabled={isRendering}
                       >
-                        <ChevronDown size={12} />
+                        <ChevronDown size={13} />
                       </button>
                     </div>
                   </div>
@@ -5019,19 +5108,19 @@ function App() {
                     <div className="flex flex-col -my-1 h-full justify-center">
                       <button
                         onClick={() => setRenderConfig(prev => ({ ...prev, fontSizeScale: Math.min(prev.fontSizeScale + 0.1, 3.0) }))}
-                        className="text-zinc-400 hover:text-white flex items-center justify-center h-3.5 w-4 hover:bg-white/10 rounded-sm transition-colors"
+                        className="text-zinc-400 hover:text-white flex items-center justify-center h-4 w-6 hover:bg-white/10 rounded transition-colors"
                         title={tr('Increase Font Size')}
                         disabled={isRendering}
                       >
-                        <ChevronUp size={12} />
+                        <ChevronUp size={13} />
                       </button>
                       <button
                         onClick={() => setRenderConfig(prev => ({ ...prev, fontSizeScale: Math.max(prev.fontSizeScale - 0.1, 0.1) }))}
-                        className="text-zinc-400 hover:text-white flex items-center justify-center h-3.5 w-4 hover:bg-white/10 rounded-sm transition-colors"
+                        className="text-zinc-400 hover:text-white flex items-center justify-center h-4 w-6 hover:bg-white/10 rounded transition-colors"
                         title={tr('Decrease Font Size')}
                         disabled={isRendering}
                       >
-                        <ChevronDown size={12} />
+                        <ChevronDown size={13} />
                       </button>
                     </div>
                   </div>

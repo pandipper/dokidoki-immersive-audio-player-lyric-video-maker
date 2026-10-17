@@ -73,7 +73,8 @@ import {
   Magnet,
   Waves,
   AudioWaveform,
-  Move
+  Move,
+  LocateFixed
 } from 'lucide-react';
 
 export {
@@ -152,5 +153,6 @@ export {
   Magnet,
   Waves,
   AudioWaveform,
-  Move
+  Move,
+  LocateFixed
 };
