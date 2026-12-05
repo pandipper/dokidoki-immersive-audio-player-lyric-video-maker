@@ -4,6 +4,19 @@ import { RenderConfig, VideoPreset, RenderEngine, FFmpegCodec } from '../types';
 import { fontGroups, loadSingleGoogleFont, ensureFontLoaded } from '../utils/fonts';
 import { PRESET_DEFINITIONS, videoPresetGroups } from '../utils/presets';
 import { useUI } from '../contexts/UIContext';
+import {
+    formatFlexibleTimecode,
+    getFlexibleTimecodeFormatLabel,
+    parseFlexibleTimecode,
+    resolveRenderRange,
+    roundToMs,
+} from '../utils/timeRange';
+import {
+    createDefaultSpecialPresetsConfig,
+    getSpecialPreset,
+    preloadSpecialPresetAssets,
+    sanitizeSpecialPresetsConfig,
+} from '../specialPresets';
 
 import { translate, loadLang } from '../locales';
 
@@ -65,12 +78,18 @@ const DEFAULT_CONFIG: RenderConfig = {
     contentPosition: 'center',
     fontFamily: 'ui-sans-serif, system-ui, sans-serif',
     fontSizeScale: 1.0,
+    secondaryFontSizeScale: 1.0,
+    autoSecondaryFontSize: false,
+    secondaryFontSizeRatio: 1.0,
     lyricLineHeight: 1.3,
+    lyricLineSpacing: 1.0,
     fontColor: '#ffffff',
     textEffect: 'preset',
     textAnimation: 'none',
     transitionEffect: 'none',
     lyricDisplayMode: 'all',
+    showSongPart: true,
+    bgVocalMode: 'auto',
     lyricVisibilityMode: 'default',
     fontWeight: 'bold',
     fontStyle: 'normal',
@@ -165,6 +184,10 @@ const DEFAULT_CONFIG: RenderConfig = {
     randomizeChannelInfo: true,
     randomizeFloatingNotes: true,
     randomizeSongInfoDesign: true,
+    renderRangeEnabled: false,
+    renderRangeStart: 0,
+    renderRangeEnd: undefined,
+    specialPresets: createDefaultSpecialPresetsConfig(),
 };
 
 type RandomizeToggleKey =
@@ -564,6 +587,25 @@ export const deriveHighlightColors = (effect: string): { color: string, bg: stri
     return null;
 };
 
+export const applyFontSizeScaleChange = (config: RenderConfig, nextFontSizeScale: number): RenderConfig => {
+    const clampedCurrent = Math.min(3.0, Math.max(0.1, Math.round(nextFontSizeScale * 10) / 10));
+    if (!config.autoSecondaryFontSize) {
+        return {
+            ...config,
+            fontSizeScale: clampedCurrent,
+        };
+    }
+    const baseCurrent = config.fontSizeScale || 1.0;
+    const ratio = config.secondaryFontSizeRatio ?? ((config.secondaryFontSizeScale ?? 1.0) / baseCurrent);
+    const nextSecondary = Math.min(3.0, Math.max(0.1, Math.round(clampedCurrent * ratio * 10) / 10));
+    return {
+        ...config,
+        fontSizeScale: clampedCurrent,
+        secondaryFontSizeScale: nextSecondary,
+        secondaryFontSizeRatio: ratio,
+    };
+};
+
 const backgroundSourceGroups = [
     {
         label: "Source",
@@ -717,8 +759,9 @@ const fpsGroups = [
 const GroupedSelection: React.FC<{
     value: string;
     onChange: (val: string) => void;
+    onCommit?: (val: string) => void;
     groups: { label: string; options: { label: string; value: string }[] }[];
-}> = ({ value, onChange, groups }) => {
+}> = ({ value, onChange, onCommit, groups }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const [originalValue, setOriginalValue] = useState(value);
 
@@ -748,6 +791,7 @@ const GroupedSelection: React.FC<{
 
     const handleSelect = (val: string) => {
         onChange(val);
+        onCommit?.(val);
         setOriginalValue(val);
         setIsExpanded(false);
     };
@@ -911,6 +955,10 @@ interface RenderSettingsProps {
     customInfoFontName?: string | null;
     onInfoFontUpload?: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onClearInfoCustomFont?: () => void;
+    hasVideoTrack?: boolean;
+    duration?: number;
+    currentTime?: number;
+    onSeek?: (time: number) => void;
 }
 
 // Generate font options from presets
@@ -965,10 +1013,206 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
     onClearChannelCustomFont,
     customInfoFontName,
     onInfoFontUpload,
-    onClearInfoCustomFont
+    onClearInfoCustomFont,
+    hasVideoTrack,
+    duration = 0,
+    currentTime = 0,
+    onSeek,
 }) => {
     const { toast, confirm } = useUI();
+    const activeSpecialPreset = getSpecialPreset(preset);
+    const specialUsesAppBg = config.specialPresets?.common?.backdropMode === 'app_background';
     const [loadedGoogleFonts, setLoadedGoogleFonts] = useState<string[]>([]);
+
+    // ── Render Time Range (A - B) state & helpers ─────────────────────────────
+    // 注意：dokidoki 定制版已移除该功能的 UI 入口，renderRangeEnabled 恒为 false，
+    // 因此下列状态与 helper 均为惰性代码（保持底层实现完整，避免动 5 个渲染器）。
+    const loadedDuration = Number.isFinite(duration) && duration > 0 ? roundToMs(duration) : 0;
+    const resolvedRange = resolveRenderRange(config, loadedDuration);
+    const effectiveRangeStart = resolvedRange.startTime;
+    const effectiveRangeEnd = loadedDuration > 0
+        ? resolvedRange.endTime
+        : (config.renderRangeEnd !== undefined && Number.isFinite(config.renderRangeEnd) && config.renderRangeEnd > 0
+            ? roundToMs(config.renderRangeEnd)
+            : 0);
+    const refDurationForFormat = Math.max(loadedDuration, effectiveRangeStart, effectiveRangeEnd);
+    const timeFormatLabel = getFlexibleTimecodeFormatLabel(refDurationForFormat);
+    const selectedClipDuration = roundToMs(Math.max(0, effectiveRangeEnd - effectiveRangeStart));
+
+    const [rangeStartDraft, setRangeStartDraft] = useState<string>(() =>
+        formatFlexibleTimecode(effectiveRangeStart, refDurationForFormat)
+    );
+    const [rangeEndDraft, setRangeEndDraft] = useState<string>(() =>
+        formatFlexibleTimecode(effectiveRangeEnd, refDurationForFormat)
+    );
+    const [isEditingRangeStart, setIsEditingRangeStart] = useState(false);
+    const [isEditingRangeEnd, setIsEditingRangeEnd] = useState(false);
+    const [draggingMarker, setDraggingMarker] = useState<'A' | 'B' | null>(null);
+    const rangeTrackRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isEditingRangeStart) {
+            setRangeStartDraft(formatFlexibleTimecode(effectiveRangeStart, refDurationForFormat));
+        }
+    }, [effectiveRangeStart, refDurationForFormat, isEditingRangeStart]);
+
+    useEffect(() => {
+        if (!isEditingRangeEnd) {
+            setRangeEndDraft(formatFlexibleTimecode(effectiveRangeEnd, refDurationForFormat));
+        }
+    }, [effectiveRangeEnd, refDurationForFormat, isEditingRangeEnd]);
+
+    const handleToggleRenderRange = (enabled: boolean) => {
+        if (enabled && loadedDuration > 0 && (config.renderRangeEnd === undefined || config.renderRangeEnd <= 0)) {
+            setConfig({
+                ...config,
+                renderRangeEnabled: true,
+                renderRangeStart: roundToMs(Math.min(config.renderRangeStart ?? 0, Math.max(0, loadedDuration - 0.05))),
+                renderRangeEnd: undefined,
+            });
+            return;
+        }
+        setConfig({
+            ...config,
+            renderRangeEnabled: enabled,
+        });
+    };
+
+    const commitRangeStart = (raw: string) => {
+        const trimmed = raw.trim();
+        if (!trimmed) {
+            setConfig({ ...config, renderRangeStart: 0 });
+            setRangeStartDraft(formatFlexibleTimecode(0, refDurationForFormat));
+            return;
+        }
+        const parsed = parseFlexibleTimecode(trimmed);
+        if (parsed === null) {
+            setRangeStartDraft(formatFlexibleTimecode(effectiveRangeStart, refDurationForFormat));
+            toast.error(`Invalid time format. Use ${timeFormatLabel}`);
+            return;
+        }
+        if (loadedDuration > 0) {
+            const minGap = Math.min(0.05, loadedDuration);
+            const maxStart = Math.max(0, effectiveRangeEnd - minGap);
+            const nextStart = roundToMs(Math.min(parsed, maxStart));
+            setConfig({ ...config, renderRangeStart: nextStart });
+            setRangeStartDraft(formatFlexibleTimecode(nextStart, refDurationForFormat));
+        } else {
+            const nextStart = roundToMs(parsed);
+            const nextEnd = effectiveRangeEnd > 0 && nextStart >= effectiveRangeEnd
+                ? roundToMs(nextStart + 1)
+                : config.renderRangeEnd;
+            setConfig({ ...config, renderRangeStart: nextStart, renderRangeEnd: nextEnd });
+            setRangeStartDraft(formatFlexibleTimecode(nextStart, Math.max(refDurationForFormat, nextStart, nextEnd ?? 0)));
+        }
+    };
+
+    const commitRangeEnd = (raw: string) => {
+        const trimmed = raw.trim();
+        if (!trimmed) {
+            setConfig({ ...config, renderRangeEnd: undefined });
+            setRangeEndDraft(formatFlexibleTimecode(loadedDuration, refDurationForFormat));
+            return;
+        }
+        const parsed = parseFlexibleTimecode(trimmed);
+        if (parsed === null) {
+            setRangeEndDraft(formatFlexibleTimecode(effectiveRangeEnd, refDurationForFormat));
+            toast.error(`Invalid time format. Use ${timeFormatLabel}`);
+            return;
+        }
+        if (loadedDuration > 0) {
+            const minGap = Math.min(0.05, loadedDuration);
+            const nextEnd = roundToMs(Math.min(loadedDuration, Math.max(effectiveRangeStart + minGap, parsed)));
+            setConfig({ ...config, renderRangeEnd: nextEnd });
+            setRangeEndDraft(formatFlexibleTimecode(nextEnd, refDurationForFormat));
+        } else {
+            const nextEnd = roundToMs(Math.max(effectiveRangeStart + 0.05, parsed));
+            setConfig({ ...config, renderRangeEnd: nextEnd });
+            setRangeEndDraft(formatFlexibleTimecode(nextEnd, Math.max(refDurationForFormat, nextEnd)));
+        }
+    };
+
+    const stepRangeValue = (which: 'start' | 'end', deltaSec: number) => {
+        const minGap = loadedDuration > 0 ? Math.min(0.05, loadedDuration) : 0.05;
+        if (which === 'start') {
+            const upper = loadedDuration > 0
+                ? Math.max(0, effectiveRangeEnd - minGap)
+                : (effectiveRangeEnd > 0 ? Math.max(0, effectiveRangeEnd - minGap) : Infinity);
+            const nextStart = roundToMs(Math.min(upper, Math.max(0, effectiveRangeStart + deltaSec)));
+            setConfig({ ...config, renderRangeStart: nextStart });
+            setRangeStartDraft(formatFlexibleTimecode(nextStart, Math.max(refDurationForFormat, nextStart)));
+        } else {
+            const baseEnd = effectiveRangeEnd > 0 ? effectiveRangeEnd : loadedDuration;
+            const upper = loadedDuration > 0 ? loadedDuration : Infinity;
+            const nextEnd = roundToMs(Math.min(upper, Math.max(effectiveRangeStart + minGap, baseEnd + deltaSec)));
+            setConfig({ ...config, renderRangeEnd: nextEnd });
+            setRangeEndDraft(formatFlexibleTimecode(nextEnd, Math.max(refDurationForFormat, nextEnd)));
+        }
+    };
+
+    const handleSetPointAFromPlayhead = () => {
+        if (loadedDuration <= 0) return;
+        const minGap = Math.min(0.05, loadedDuration);
+        const playhead = roundToMs(Math.max(0, Math.min(loadedDuration, currentTime)));
+        let nextStart = playhead;
+        let nextEnd = config.renderRangeEnd;
+        if (nextStart >= loadedDuration - minGap) {
+            nextStart = roundToMs(Math.max(0, loadedDuration - minGap));
+            nextEnd = loadedDuration;
+        } else if (nextStart >= effectiveRangeEnd - minGap) {
+            nextEnd = loadedDuration;
+        }
+        setConfig({
+            ...config,
+            renderRangeEnabled: true,
+            renderRangeStart: nextStart,
+            renderRangeEnd: nextEnd,
+        });
+    };
+
+    const handleSetPointBFromPlayhead = () => {
+        if (loadedDuration <= 0) return;
+        const minGap = Math.min(0.05, loadedDuration);
+        const playhead = roundToMs(Math.max(0, Math.min(loadedDuration, currentTime)));
+        let nextStart = effectiveRangeStart;
+        let nextEnd = playhead;
+        if (nextEnd <= minGap) {
+            nextStart = 0;
+            nextEnd = roundToMs(Math.min(loadedDuration, minGap));
+        } else if (nextEnd <= effectiveRangeStart + minGap) {
+            nextStart = 0;
+        }
+        setConfig({
+            ...config,
+            renderRangeEnabled: true,
+            renderRangeStart: nextStart,
+            renderRangeEnd: nextEnd,
+        });
+    };
+
+    const handleResetRenderRange = () => {
+        setConfig({
+            ...config,
+            renderRangeStart: 0,
+            renderRangeEnd: undefined,
+        });
+    };
+
+    const updateMarkerFromClientX = (marker: 'A' | 'B', clientX: number) => {
+        if (!rangeTrackRef.current || loadedDuration <= 0) return;
+        const rect = rangeTrackRef.current.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const targetSec = roundToMs(ratio * loadedDuration);
+        const minGap = Math.min(0.05, loadedDuration);
+        if (marker === 'A') {
+            const nextStart = roundToMs(Math.min(targetSec, Math.max(0, effectiveRangeEnd - minGap)));
+            setConfig({ ...config, renderRangeStart: nextStart });
+        } else {
+            const nextEnd = roundToMs(Math.max(targetSec, Math.min(loadedDuration, effectiveRangeStart + minGap)));
+            setConfig({ ...config, renderRangeEnd: nextEnd });
+        }
+    };
 
     const handleGoogleFontApply = (fontName: string, targetKey: keyof RenderConfig) => {
         if (!loadedGoogleFonts.includes(fontName)) {
@@ -1021,6 +1265,20 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
         // setPreset('custom'); // Disabled to allow customized base presets
 
         let newConfig = { ...config, [key]: value };
+
+        if (key === 'fontSizeScale') {
+            newConfig = applyFontSizeScaleChange(config, value as number);
+        } else if (key === 'secondaryFontSizeScale') {
+            const clampedSecondary = Math.min(3.0, Math.max(0.1, Math.round((value as number) * 10) / 10));
+            newConfig.secondaryFontSizeScale = clampedSecondary;
+            newConfig.secondaryFontSizeRatio = clampedSecondary / (config.fontSizeScale || 1.0);
+        } else if (key === 'autoSecondaryFontSize') {
+            const enabled = Boolean(value);
+            newConfig.autoSecondaryFontSize = enabled;
+            if (enabled) {
+                newConfig.secondaryFontSizeRatio = (config.secondaryFontSizeScale ?? 1.0) / (config.fontSizeScale || 1.0);
+            }
+        }
 
         // Logic to sync dependencies
         if (key === 'highlightEffect') {
@@ -1088,10 +1346,18 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
         setPreset(newPreset);
         const presetConfig = PRESET_DEFINITIONS[newPreset];
         if (presetConfig) {
+            const nextCurrentScale = presetConfig.fontSizeScale ?? 1.0;
+            const ratio = config.secondaryFontSizeRatio ?? ((config.secondaryFontSizeScale ?? 1.0) / (config.fontSizeScale || 1.0));
+            const nextSecondaryScale = config.autoSecondaryFontSize
+                ? Math.min(3.0, Math.max(0.1, Math.round(nextCurrentScale * ratio * 10) / 10))
+                : 1.0;
+
             // Define visual reset defaults (consistent with App.tsx shortcut 'j')
             const visualReset: Partial<RenderConfig> = {
                 fontFamily: 'sans-serif',
                 fontSizeScale: 1.0,
+                secondaryFontSizeScale: nextSecondaryScale,
+                secondaryFontSizeRatio: config.autoSecondaryFontSize ? ratio : 1.0,
                 fontColor: '#ffffff',
                 fontWeight: 'bold',
                 fontStyle: 'normal',
@@ -1259,12 +1525,20 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
         if (config.randomizeTypographyStyle !== false) {
             randomConfig.fontFamily = pick(fontValues);
             randomConfig.fontSizeScale = randFloat(0.6, 2.0);
+            if (config.autoSecondaryFontSize) {
+                const ratio = config.secondaryFontSizeRatio ?? ((config.secondaryFontSizeScale ?? 1.0) / (config.fontSizeScale || 1.0));
+                randomConfig.secondaryFontSizeScale = Math.min(3.0, Math.max(0.1, Math.round(randomConfig.fontSizeScale * ratio * 10) / 10));
+                randomConfig.secondaryFontSizeRatio = ratio;
+            } else {
+                randomConfig.secondaryFontSizeScale = randFloat(0.6, 1.8);
+            }
             randomConfig.fontColor = randColor();
             randomConfig.fontWeight = pick(['normal', 'bold']) as 'normal' | 'bold';
             randomConfig.fontStyle = pick(['normal', 'italic']) as 'normal' | 'italic';
             randomConfig.textDecoration = pick(['none', 'none', 'none', 'underline', 'line-through']) as 'none' | 'underline' | 'line-through';
             randomConfig.textCase = pick(textCases) as RenderConfig['textCase'];
             randomConfig.lyricLineHeight = randFloat(1.0, 2.0);
+            randomConfig.lyricLineSpacing = randFloat(0.5, 2.0);
             randomConfig.lyricStyleTarget = pick(['active-only', 'all']) as 'active-only' | 'all';
             randomConfig.textAlign = pick(textAligns);
             randomConfig.contentPosition = pick(contentPositions);
@@ -1367,8 +1641,11 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
             randomConfig.visualizationSensitivity = randFloat(0.5, 3.0);
             randomConfig.visualizationBarCount = Math.floor(16 + Math.random() * 112); // 16-128
         }
-        // Keep render mode unchanged
+        // Keep render mode & A-B time range unchanged
         randomConfig.renderMode = config.renderMode;
+        randomConfig.renderRangeEnabled = config.renderRangeEnabled;
+        randomConfig.renderRangeStart = config.renderRangeStart;
+        randomConfig.renderRangeEnd = config.renderRangeEnd;
         // Intro
         randomConfig.introText = config.introText;
         randomConfig.introMode = config.introMode;
@@ -1384,7 +1661,10 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
             'Reset All Settings to Default'
         );
         if (confirmed) {
-            setConfig(DEFAULT_CONFIG);
+            setConfig({
+                ...DEFAULT_CONFIG,
+                specialPresets: createDefaultSpecialPresetsConfig(),
+            });
             setPreset('default');
             setResolution('1080p');
             setAspectRatio('16:9');
@@ -1489,8 +1769,16 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
             },
             // ── Visual config ─────────────────────────────────────────────────
             ...config,
+            specialPresets: sanitizeSpecialPresetsConfig(config.specialPresets),
             // Fix floating-point noise in scale fields
             fontSizeScale: fix(config.fontSizeScale),
+            secondaryFontSizeScale: fix(config.secondaryFontSizeScale ?? 1.0),
+            autoSecondaryFontSize: Boolean(config.autoSecondaryFontSize),
+            secondaryFontSizeRatio: fix(
+                config.secondaryFontSizeRatio ?? ((config.secondaryFontSizeScale ?? 1.0) / (config.fontSizeScale || 1.0))
+            ),
+            lyricLineHeight: fix(config.lyricLineHeight ?? 1.3),
+            lyricLineSpacing: fix(config.lyricLineSpacing ?? 1.0),
             infoSizeScale: fix(config.infoSizeScale),
             infoMarginScale: fix(config.infoMarginScale),
             channelInfoSizeScale: fix(config.channelInfoSizeScale),
@@ -1602,10 +1890,14 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     } = json;
 
                     // Start with default config, overwrite with imported json
-                    const newConfig = { ...DEFAULT_CONFIG, ...importedConfig };
+                    const newConfig: RenderConfig = {
+                        ...DEFAULT_CONFIG,
+                        ...importedConfig,
+                        specialPresets: sanitizeSpecialPresetsConfig(importedConfig.specialPresets),
+                    };
 
                     DEPRECATED_RANDOMIZE_KEYS.forEach((key) => {
-                        delete (newConfig as Record<string, unknown>)[key];
+                        delete (newConfig as unknown as Record<string, unknown>)[key];
                     });
 
                     RANDOMIZE_TOGGLE_KEYS.forEach((key) => {
@@ -1624,12 +1916,15 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     const numericFields: (keyof RenderConfig)[] = [
                         'backgroundBlurStrength',
                         'fontSizeScale',
+                        'secondaryFontSizeScale',
+                        'secondaryFontSizeRatio',
                         'infoMarginScale',
                         'infoSizeScale',
                         'channelInfoSizeScale',
                         'channelInfoMarginScale',
                         'visualTransitionDuration',
                         'lyricLineHeight',
+                        'lyricLineSpacing',
                         'marginTopScale',
                         'marginBottomScale',
                         'visualizationOpacity',
@@ -1644,6 +1939,9 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     });
 
                     // Ensure boolean values
+                    if (newConfig.autoSecondaryFontSize !== undefined) {
+                        newConfig.autoSecondaryFontSize = Boolean(newConfig.autoSecondaryFontSize);
+                    }
                     if (newConfig.useCustomHighlightColors !== undefined) {
                         newConfig.useCustomHighlightColors = Boolean(newConfig.useCustomHighlightColors);
                     }
@@ -1693,7 +1991,27 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     else newConfig.marginTopScale = Math.max(0, Math.min(5, newConfig.marginTopScale));
                     if (newConfig.marginBottomScale === undefined || isNaN(newConfig.marginBottomScale)) newConfig.marginBottomScale = 1.0;
                     else newConfig.marginBottomScale = Math.max(0, Math.min(5, newConfig.marginBottomScale));
+                    if (newConfig.fontSizeScale === undefined || isNaN(newConfig.fontSizeScale)) newConfig.fontSizeScale = 1.0;
+                    else newConfig.fontSizeScale = Math.max(0.1, Math.min(3.0, newConfig.fontSizeScale));
+                    if (newConfig.secondaryFontSizeScale === undefined || isNaN(newConfig.secondaryFontSizeScale)) newConfig.secondaryFontSizeScale = 1.0;
+                    else newConfig.secondaryFontSizeScale = Math.max(0.1, Math.min(3.0, newConfig.secondaryFontSizeScale));
+                    newConfig.autoSecondaryFontSize = Boolean(newConfig.autoSecondaryFontSize);
+                    if (newConfig.lyricLineHeight === undefined || isNaN(newConfig.lyricLineHeight)) newConfig.lyricLineHeight = 1.3;
+                    else newConfig.lyricLineHeight = Math.max(1.0, Math.min(3.0, newConfig.lyricLineHeight));
+                    if (newConfig.lyricLineSpacing === undefined || isNaN(newConfig.lyricLineSpacing)) newConfig.lyricLineSpacing = 1.0;
+                    else newConfig.lyricLineSpacing = Math.max(0.0, Math.min(5.0, newConfig.lyricLineSpacing));
+                    if (
+                        newConfig.secondaryFontSizeRatio === undefined ||
+                        isNaN(newConfig.secondaryFontSizeRatio) ||
+                        newConfig.secondaryFontSizeRatio <= 0
+                    ) {
+                        newConfig.secondaryFontSizeRatio = (newConfig.secondaryFontSizeScale ?? 1.0) / (newConfig.fontSizeScale || 1.0);
+                    }
                     if (newConfig.lyricDisplayMode && !isValidGroupOption(newConfig.lyricDisplayMode, lyricDisplayGroups)) newConfig.lyricDisplayMode = 'all';
+                    newConfig.showSongPart = newConfig.showSongPart !== undefined ? Boolean(newConfig.showSongPart) : true;
+                    if (!newConfig.bgVocalMode || !['auto', 'always-show', 'always-hide'].includes(newConfig.bgVocalMode)) {
+                        newConfig.bgVocalMode = 'auto';
+                    }
                     if (newConfig.lyricVisibilityMode && !['default', 'auto'].includes(newConfig.lyricVisibilityMode)) {
                         newConfig.lyricVisibilityMode = 'default';
                     }
@@ -1757,6 +2075,24 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     if (newConfig.visualizationSensitivity !== undefined) newConfig.visualizationSensitivity = Math.max(0.5, Math.min(3, newConfig.visualizationSensitivity));
                     if (newConfig.visualizationBarCount !== undefined) newConfig.visualizationBarCount = Math.max(16, Math.min(128, Math.round(newConfig.visualizationBarCount)));
 
+                    // Validate Render Time Range (A - B)（UI 已移除，仅保留以兼容旧配置文件导入）
+                    newConfig.renderRangeEnabled = Boolean(newConfig.renderRangeEnabled);
+                    if (newConfig.renderRangeStart !== undefined && Number.isFinite(Number(newConfig.renderRangeStart))) {
+                        newConfig.renderRangeStart = roundToMs(Math.max(0, Number(newConfig.renderRangeStart)));
+                    } else {
+                        newConfig.renderRangeStart = 0;
+                    }
+                    if (
+                        newConfig.renderRangeEnd !== undefined &&
+                        newConfig.renderRangeEnd !== null &&
+                        Number.isFinite(Number(newConfig.renderRangeEnd)) &&
+                        Number(newConfig.renderRangeEnd) > 0
+                    ) {
+                        newConfig.renderRangeEnd = roundToMs(Math.max(0, Number(newConfig.renderRangeEnd)));
+                    } else {
+                        newConfig.renderRangeEnd = undefined;
+                    }
+
                     setConfig(newConfig);
 
                     // Update Output Settings if present
@@ -1769,11 +2105,14 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     if (importedFfmpegCodec) setFfmpegCodec(importedFfmpegCodec as any);
 
                     // Set Preset State (without overwriting config again)
-                    if (importedPreset) {
-                        setPreset(importedPreset as VideoPreset);
-                    } else {
-                        setPreset('custom');
-                    }
+                    const legacyPresets = ['custom', 'none', 'one_line', 'one_line_up'];
+                    const resolvedPreset: VideoPreset =
+                        importedPreset &&
+                        (isValidGroupOption(importedPreset, videoPresetGroups) || legacyPresets.includes(importedPreset))
+                            ? (importedPreset as VideoPreset)
+                            : 'custom';
+                    setPreset(resolvedPreset);
+                    void preloadSpecialPresetAssets(resolvedPreset, newConfig);
 
                     if (importedCustomFontName && importedCustomFontName !== customFontName) {
                         toast.success(`Settings loaded. Note: Config used font "${importedCustomFontName}".`, 4000);
@@ -1986,9 +2325,32 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     <GroupedSelection
                         value={preset}
                         onChange={(val) => handlePresetSelect(val as VideoPreset)}
+                        onCommit={(val) => {
+                            const sp = getSpecialPreset(val);
+                            if (sp?.recommendedFps && renderFps < sp.recommendedFps) {
+                                setRenderFps(sp.recommendedFps);
+                            }
+                        }}
                         groups={videoPresetGroups}
                     />
                 </section>
+
+                {/* Dynamic Special Visual Preset Settings (shown only when a Special Preset is selected) */}
+                {activeSpecialPreset && (
+                    <section className="space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                        <activeSpecialPreset.SettingsPanel
+                            config={config}
+                            setConfig={setConfig}
+                            aspectRatio={aspectRatio}
+                            renderFps={renderFps}
+                            setRenderFps={setRenderFps}
+                            customFontName={customFontName}
+                            onFontUpload={onFontUpload}
+                            onClearCustomFont={onClearCustomFont}
+                            hasVideoTrack={hasVideoTrack}
+                        />
+                    </section>
+                )}
 
                 {/* Render Mode */}
                 <section className="space-y-3">
@@ -2019,6 +2381,8 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                 </section>
 
                 {/* Background Source */}
+                {(!activeSpecialPreset || specialUsesAppBg) && (
+                <>
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">
                         <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-2">
@@ -2624,7 +2988,11 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                         </div>
                     )}
                 </section>
+                </>
+                )}
 
+                {!activeSpecialPreset && (
+                <>
                 {/* Lyric Display Mode */}
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -2646,6 +3014,74 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                         onChange={(val) => handleChange('lyricDisplayMode', val)}
                         groups={lyricDisplayGroups}
                     />
+
+                    {/* Song-Part & Background Vocal (x-bg) Options */}
+                    <div className="space-y-2.5 pt-1">
+                        <div className="space-y-1.5">
+                            <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">Song Part Tag</span>
+                            <div className="flex bg-zinc-800 p-1 rounded-lg border border-white/5 gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => handleChange('showSongPart', true)}
+                                    className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-all ${(config.showSongPart ?? true)
+                                        ? 'bg-purple-600 text-white shadow-sm'
+                                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                                        }`}
+                                >
+                                    Show
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleChange('showSongPart', false)}
+                                    className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-all ${config.showSongPart === false
+                                        ? 'bg-zinc-600 text-white shadow-sm'
+                                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                                        }`}
+                                >
+                                    Hide
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">Background Tag (x-bg)</span>
+                            <div className="flex bg-zinc-800 p-1 rounded-lg border border-white/5 gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => handleChange('bgVocalMode', 'auto')}
+                                    className={`flex-1 py-1.5 px-1.5 text-[11px] font-medium rounded-md transition-all ${(config.bgVocalMode ?? 'auto') === 'auto'
+                                        ? 'bg-purple-600 text-white shadow-sm'
+                                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                                        }`}
+                                    title="Automatically show and fade background vocals around their active timestamps"
+                                >
+                                    Auto Show/Hide
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleChange('bgVocalMode', 'always-show')}
+                                    className={`flex-1 py-1.5 px-1.5 text-[11px] font-medium rounded-md transition-all ${config.bgVocalMode === 'always-show'
+                                        ? 'bg-purple-600 text-white shadow-sm'
+                                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                                        }`}
+                                    title="Always display background vocals alongside lyrics"
+                                >
+                                    Always Show
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleChange('bgVocalMode', 'always-hide')}
+                                    className={`flex-1 py-1.5 px-1.5 text-[11px] font-medium rounded-md transition-all ${config.bgVocalMode === 'always-hide'
+                                        ? 'bg-zinc-600 text-white shadow-sm'
+                                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+                                        }`}
+                                    title="Hide all x-bg / background vocal tags"
+                                >
+                                    Always Hide
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 {/* Lyric Visibility */}
@@ -2774,6 +3210,8 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                         </div>
                     )}
                 </section>
+                </>
+                )}
 
                 {/* Elements Visibility */}
                 <section className="space-y-3">
@@ -2797,7 +3235,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                             { label: 'Song Title', key: 'showTitle' },
                             { label: 'Artist Name', key: 'showArtist' },
                             { label: 'Cover Art', key: 'showCover' },
-                            { label: 'Intro Info', key: 'showIntro' },
+                            ...(!activeSpecialPreset ? [{ label: 'Intro Info', key: 'showIntro' }] : []),
                         ].map((item) => (
                             <div key={item.key} className="flex items-center justify-between p-2 rounded-lg bg-zinc-800/30 border border-white/5 hover:bg-zinc-800/50 cursor-pointer transition-colors">
                                 <label htmlFor={item.key} className="text-xs text-zinc-300 cursor-pointer w-full">{t(item.label)}</label>
@@ -2819,6 +3257,8 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                 </section>
 
                 {/* Intro Settings */}
+                {!activeSpecialPreset && (
+                <>
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">
                         <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-2">
@@ -3131,7 +3571,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
 
                         <div className="space-y-1.5">
                             <div className="flex justify-between items-center">
-                                <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">{t('Font Size')}</span>
+                                  <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">{t('Current Font Size')}</span>
                                 <span className="text-[10px] text-zinc-400 font-mono">{(config.fontSizeScale * 100).toFixed(0)}%</span>
                             </div>
                             <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 rounded-lg px-2 py-1.5">
@@ -3139,13 +3579,51 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                 <input
                                     type="range"
                                     name="font-size"
-                                    aria-label={t('Font Size')}
+                                      aria-label={t('Current Font Size')}
                                     min="0.1"
                                     max="3.0"
                                     step="0.1"
                                     value={config.fontSizeScale}
                                     onChange={(e) => handleChange('fontSizeScale', parseFloat(e.target.value))}
                                     className="w-full h-1 bg-zinc-600 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full hover:[&::-webkit-slider-thumb]:bg-amber-300 transition-all"
+                                />
+                                <span className="text-zinc-300"><Type size={16} /></span>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <div className="flex justify-between items-center">
+                                <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">{t('Prev / Next Font Size')}</span>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-[10px] text-zinc-400 font-mono">{((config.secondaryFontSizeScale ?? 1.0) * 100).toFixed(0)}%</span>
+                                    <label
+                                        className="flex items-center gap-1 text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer select-none"
+                                        title={t('Automatically adjust Prev/Next font size when Current Font Size changes')}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            name="auto-secondary-font-size"
+                                            aria-label={t('Auto Adjust Prev/Next Font Size')}
+                                            checked={config.autoSecondaryFontSize ?? false}
+                                            onChange={(e) => handleChange('autoSecondaryFontSize', e.target.checked)}
+                                            className="w-3 h-3 rounded border-white/10 bg-zinc-800 text-purple-600 focus:ring-0 cursor-pointer"
+                                        />
+                                        <span>Auto</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 rounded-lg px-2 py-1.5">
+                                <span className="text-zinc-500"><Type size={12} /></span>
+                                <input
+                                    type="range"
+                                    name="secondary-font-size"
+                                    aria-label={t('Prev and Next Lyrics Font Size')}
+                                    min="0.1"
+                                    max="3.0"
+                                    step="0.1"
+                                    value={config.secondaryFontSizeScale ?? 1.0}
+                                    onChange={(e) => handleChange('secondaryFontSizeScale', parseFloat(e.target.value))}
+                                    className="w-full h-1 bg-zinc-600 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full hover:[&::-webkit-slider-thumb]:bg-purple-400 transition-all"
                                 />
                                 <span className="text-zinc-300"><Type size={16} /></span>
                             </div>
@@ -3168,6 +3646,27 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                     value={config.lyricLineHeight || 1.3}
                                     onChange={(e) => handleChange('lyricLineHeight', parseFloat(e.target.value))}
                                     className="w-full h-1 bg-zinc-600 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full hover:[&::-webkit-slider-thumb]:bg-amber-300 transition-all"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <div className="flex justify-between items-center">
+                                <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">Line Spacing (Prev / Curr / Next)</span>
+                                <span className="text-[10px] text-zinc-400 font-mono">{(config.lyricLineSpacing ?? 1.0).toFixed(1)}x</span>
+                            </div>
+                            <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 rounded-lg px-2 py-1.5">
+                                <span className="text-zinc-500"><AlignVerticalJustifyCenter size={12} /></span>
+                                <input
+                                    type="range"
+                                    name="lyric-line-spacing"
+                                    aria-label="Lyric Line Vertical Spacing"
+                                    min="0.0"
+                                    max="5.0"
+                                    step="0.1"
+                                    value={config.lyricLineSpacing ?? 1.0}
+                                    onChange={(e) => handleChange('lyricLineSpacing', parseFloat(e.target.value))}
+                                    className="w-full h-1 bg-zinc-600 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full hover:[&::-webkit-slider-thumb]:bg-purple-400 transition-all"
                                 />
                             </div>
                         </div>
@@ -3533,6 +4032,8 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                         </div>
                     </div>
                 </section>
+                </>
+                )}
 
                 {/* Channel Info / Watermark */}
                 <section className="space-y-3">
@@ -4440,6 +4941,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                             </div>
                         </div>
 
+
                     </div>
 
                     <div className="pt-2 border-t border-white/5">
@@ -4455,9 +4957,9 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
             <div className="p-4 border-t border-white/10 bg-zinc-900/50 space-y-3">
                 <button
                     onClick={onRender}
-                    className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-sm shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
-                >
-                    <Video size={16} /> {t('Start Render')}
+                      className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-sm shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+                  >
+                      <Video size={16} /> {t('Start Render')}
                 </button>
                 <p className="text-[10px] text-zinc-500 text-center leading-relaxed italic">
                     {t('These settings will be applied to the final video. Ensure all sources are loaded correctly.')}

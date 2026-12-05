@@ -68,12 +68,20 @@ export function generateRandomRenderConfig(config: RenderConfig): RenderConfig {
     if (config.randomizeTypographyStyle !== false) {
         randomConfig.fontFamily = pick(fontValues);
         randomConfig.fontSizeScale = randFloat(0.6, 2.0);
+        if (config.autoSecondaryFontSize) {
+            const ratio = config.secondaryFontSizeRatio ?? ((config.secondaryFontSizeScale ?? 1.0) / (config.fontSizeScale || 1.0));
+            randomConfig.secondaryFontSizeScale = Math.min(3.0, Math.max(0.1, Math.round(randomConfig.fontSizeScale * ratio * 10) / 10));
+            randomConfig.secondaryFontSizeRatio = ratio;
+        } else {
+            randomConfig.secondaryFontSizeScale = randFloat(0.6, 1.8);
+        }
         randomConfig.fontColor = randColor();
         randomConfig.fontWeight = pick(['normal', 'bold']) as 'normal' | 'bold';
         randomConfig.fontStyle = pick(['normal', 'italic']) as 'normal' | 'italic';
         randomConfig.textDecoration = pick(['none', 'none', 'none', 'underline', 'line-through']) as 'none' | 'underline' | 'line-through';
         randomConfig.textCase = pick(textCases) as RenderConfig['textCase'];
         randomConfig.lyricLineHeight = randFloat(1.0, 2.0);
+        randomConfig.lyricLineSpacing = randFloat(0.5, 2.0);
         randomConfig.lyricStyleTarget = pick(['active-only', 'all']) as 'active-only' | 'all';
         randomConfig.textAlign = pick(textAligns);
         randomConfig.contentPosition = pick(contentPositions);
@@ -176,8 +184,11 @@ export function generateRandomRenderConfig(config: RenderConfig): RenderConfig {
         randomConfig.visualizationSensitivity = randFloat(0.5, 3.0);
         randomConfig.visualizationBarCount = Math.floor(16 + Math.random() * 112);
     }
-    // Keep render mode unchanged
+    // Keep render mode & A-B time range unchanged
     randomConfig.renderMode = config.renderMode;
+    randomConfig.renderRangeEnabled = config.renderRangeEnabled;
+    randomConfig.renderRangeStart = config.renderRangeStart;
+    randomConfig.renderRangeEnd = config.renderRangeEnd;
     // Intro
     randomConfig.introText = config.introText;
     randomConfig.introMode = config.introMode;

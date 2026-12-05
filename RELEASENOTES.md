@@ -1,5 +1,69 @@
 # Release Notes
 
+# 2.4.0
+
+## What's New
+- **Special Visual Presets (`specialPresets/`)** *(New Feature)*:
+  - **Modular Preset Architecture**: Introduced a dedicated `specialPresets/` engine with custom Canvas 2D layouts, offline & live audio waveform/bar analysis (`audioAnalysis.ts`), asset preloading, dynamic preset-specific settings panels in `RenderSettings.tsx`, and full parity across **Live Web Preview** (`SpecialPresetPreview`), **MediaRecorder**, **WebCodecs**, and **FFmpeg WASM** exports.
+  - **Classic Card ✨ (`special_classic_card`)**: Designer music card layout featuring **Boxed Card** or **Full Width / Height** cover art, audio specification readout (format, sample rate, channels), reactive + static peak waveform progress bar, timestamp counter, and optional compact synchronized lyrics with word-level sweep highlighting.
+  - **Full Lyrics ✨ (`special_full_lyrics`)**: Full-bleed editorial lyric layout with smooth focal scrolling, word-level karaoke sweep, optional edge depth blur, Song Part section badges (`Verse`, `Chorus`, etc.), compact **Top Track HUD**, and a reactive **Bottom Mini Waveform** strip.
+  - **Bubble Game ✨ (`special_bubble_game`)**: Rhythm-game inspired gliding lyric bubbles (auto-recommends `60 FPS` with a `1.8x` export bitrate multiplier) supporting **Words** or **Lines** bubble modes, 4 movement directions (`Right → Left`, `Left → Right`, `Top → Bottom`, `Bottom → Top`), customizable **Emoji** lists or multiple **Custom PNG / SVG** icon uploads (with automatic SVG viewBox normalization & image caching), speech pills, pop sparkles, and a **Game Score & Progress HUD**.
+  - **Shared Special Controls**: Includes 6 curated color themes (**Amber Glow**, **Midnight Blue**, **Mono Noir**, **Sunset Punch**, **Neon Pulse**, and **Custom** Accent/Background hex pickers), **Backdrop Mode** (**Theme + Blur** `0%–100%` or **App Background** to layer Timeline / Custom Image / Video / Three.js 3D scenes behind the preset), **Use Video as Cover** toggle, dedicated font presets (**Space Grotesk**, **Inter**, **JetBrains Mono**, **Serif Editorial**, or **App / Custom Font**), and full JSON Settings Import/Export support.
+
+- **Render Time Range (`A - B` Clip Trim Export)** *(New Feature)*:
+  - **Partial Track Rendering**: Added a **Render Time Range (A - B)** toggle in Output Settings (`RenderSettings.tsx` & `utils/timeRange.ts`) to export a specific `[Point A, Point B]` segment in **Current Song** mode without trimming external files first.
+  - **Interactive Timeline & Precision Controls**: Features a draggable **A** (Start) and **B** (End) range bar with a live playhead indicator, **Set A** / **Set B** buttons to capture the current playback position, click-to-seek on **A** / **B** badges, keyboard arrow stepping (`0.1s`, `Shift` `1s`, `Alt` `0.01s`), and a **Full** duration reset button.
+  - **Flexible Millisecond Timecodes**: Automatically formats timecodes as `MM:SS.mmm` (`< 1 hour`) or `HH:MM:SS.mmm` (`≥ 1 hour`) and parses flexible manual inputs (`HH:MM:SS.mmm`, `MM:SS.mmm`, `SS.mmm`).
+  - **Cross-Engine Support**: Supported across **Realtime MediaRecorder**, **WebCodecs**, and **FFmpeg WASM** (with sample-accurate `sliceAudioBuffer` audio trimming and automatic `_[A_B]` filename suffixes).
+
+- **Song Part Tags, Background Vocals (`x-bg`), & Multi-Line Active Lyrics** *(New Feature)*:
+  - **Song Part Headers (`showSongPart`)**: Automatically parses song structure markers (`[Verse 1]`, `[Chorus]`, `[Bridge]`, `Verse 1:`, `[song-part: ...]`, TTML `itunes:songPart`, Apple JSON `structure`, LyricsFile `part`) and displays stylized section labels above lyrics in Web View and Video Export, controlled via **Song Part Tag** (`Show` / `Hide`) in Render Settings.
+  - **Background Vocals (`x-bg` / `bgVocalMode`)**: Full support for standalone and attached background vocal lines and word-level karaoke (`[bg: ...]`, `[x-bg: ...]`, TTML `ttm:role="x-bg"`, Apple JSON `backgroundText`, LyricsFile `x-bg`, ASS background styles) with non-overlapping slot packing (`packBgSubLineSlots`) and three display modes in Render Settings:
+    - **Auto Show/Hide**: Smoothly fades background vocals in (`0.25s`) and out (`0.30s`) around their active window while keeping the parent main lyric line continuously anchored (`getCompositeLineBounds`) without blinking or layout jumps.
+    - **Always Show**: Keeps background vocals persistently visible alongside main lyrics.
+    - **Always Hide**: Hides all standalone and attached `x-bg` vocals.
+  - **Overlapping Multi-Line Active Highlighting**: Upgraded active-line resolution (`findActiveLyricIndices`) across the Web Player, Playlist mini lyric-timeline, and Canvas/Video exporters so overlapping duet or multi-vocal lines highlight simultaneously.
+
+- **Expanded Lyric & Subtitle Format Support (`utils/parsers.ts`)** *(New Feature)*:
+  - **New Formats & Auto-Detection**: Expanded `parseLyricFileContent` and file pairing (`27` supported lyric/subtitle extensions) with content-first detection and full word-level timing where available:
+    - **Apple Music JSON** (`.applejson`, `.json` — syllable/word timestamps, `structure` song parts, `backgroundText` vocals, vocal `agent`, and embedded TTML/eLRC fallback).
+    - **LyricsFile YAML** (`.lyricsfile`, `.yaml`, `.yml` — line/word millisecond cues, `part` tags, and `x-bg` vocals).
+    - **YouTube TimedText & Captions** (`.srv1`, `.srv2`, `.srv3` with word-level `<s t="...">` offsets, and `.json3`).
+    - **SAMI** (`.smi`, `.sami`), **Audacity Labels** (`.audacity`, `.labels`), **LRCX** (`.lrcx`), **DFXP** (`.dfxp`), and **SubViewer** (`.sbv`).
+  - **Enhanced Existing Parsers**: Added **ASS/SSA** `\k` / `\kf` / `\ko` karaoke syllable timing, **TTML** `ttm:role="x-bg"` & `itunes:songPart` extraction, compound extension stripping (`.applejson.json`, `.lyricsfile.yaml`) in `pairMediaAndLyricFiles`, and improved CJK spacing & HTML entity decoding.
+
+- **Universal Binary Embedded Cover Art & Metadata Extractor** *(New Feature / Enhancement)*:
+  - **Magic-Byte Container Parsing (`utils/embeddedCover.ts` & `utils/embeddedLyrics.ts`)**: Introduced a zero-dependency binary cover art and metadata/lyrics extractor supporting **25+ audio & video formats** without relying solely on file extensions or `jsmediatags`:
+    - **MP3 & ID3v2.2 / v2.3 / v2.4**: Extracts `APIC` / `PIC` front covers and `USLT` / `SYLT` lyrics with unsynchronization and non-compliant v2.4 frame-size recovery (including leading-ID3 FLAC/WAV files).
+    - **FLAC & Ogg FLAC**: Reads block type 6 `PICTURE` and `VORBIS_COMMENT` metadata/lyrics.
+    - **OGG Vorbis / Opus / Speex**: Streams OGG pages up to 64 MB to extract `METADATA_BLOCK_PICTURE`, `COVERART`, and Vorbis Comments without truncating lyrics after large embedded artwork.
+    - **MP4 / M4A / M4B / ALAC**: Extracts `covr` artwork and `©nam` / `©art` / `©alb` / `©lyr` atoms.
+    - **WAV / RF64 / BW64 & AIFF / AIFC**: Walks RIFF/FORM chunks across large lossless files (skipping PCM `data` chunks without loading audio into memory) to read `id3 `, `LIST INFO`, `NAME`, and `AUTH` tags.
+    - **WMA / ASF, DSD (`.dsf` / `.dff`), & APEv2 (`.wv`, `.ape`, `.mpc`, `.tta`)**: Extracts `WM/Picture`, `WM/Lyrics`, DSD ID3 chunks, and binary APEv2 `Cover Art (Front)` + lyrics tags.
+
+- **Typography & Build Improvements** *(Enhancement)*:
+  - **Space Grotesk Font**: Added **Space Grotesk** to the built-in Modern & Clean Google Fonts library (`utils/fonts.ts`).
+  - **Tailwind Scanning**: Updated `tailwind.config.js` content paths to include `./contexts/**/*` and `./specialPresets/**/*`.
+
+# 2.3.19
+
+## What's New
+- **Typography & Lyric Layout Controls** *(New Feature)*:
+  - **Prev / Next Font Size**: Added a dedicated **Prev / Next Font Size** slider (`10%` – `300%`) in **Typography & Style** (`RenderSettings.tsx`) to independently control the font size of previous and next (non-active) lyric lines without affecting the active lyric line.
+  - **Auto Sync Toggle (`Auto`, default Off)**: Added an **Auto** checkbox next to **Prev / Next Font Size**. When disabled (default), changing **Current Font Size** leaves **Prev / Next Font Size** untouched. When enabled, **Prev / Next Font Size** automatically scales proportionally whenever **Current Font Size** is adjusted via the Render Settings slider, footer font-size buttons, `+` / `-` hotkeys, preset switching, or the randomizer.
+  - **Vertical Lyric Line Spacing**: Added a **Line Spacing (Prev / Curr / Next)** slider (`0.0x` – `5.0x`) to fine-tune the vertical gap between previous, current, and next lyric lines.
+  - **New Keyboard Shortcuts (`4`/`5` & `6`/`7`)**: Added quick hotkeys **`4` / `5`** to decrease/increase **Line Spacing** (`0.1x` steps) and **`6` / `7`** to decrease/increase **Prev / Next Font Size** (`10%` steps), and updated the in-app **Keyboard Shortcuts** popup modal.
+  - **Web & Video Export Parity**: Applied consistently across both the live **Web View** (`App.tsx` / `index.css` with automatic active-line scroll recentering) and all **Video Export** engines (`canvasRenderer.ts` for MediaRecorder, WebCodecs, and FFmpeg), including Default preset inactive line scaling.
+  - **Settings Export / Import / Reset / Randomizer**: Updated JSON **Export & Import**, **Reset to Default**, and **Randomize** (`RenderSettings.tsx` & `randomConfig.ts`) to persist, validate, and restore `secondaryFontSizeScale`, `autoSecondaryFontSize`, `secondaryFontSizeRatio`, and `lyricLineSpacing`.
+
+- **Smart Drag-and-Drop Pairing & Expanded Lyric/Subtitle Formats** *(Enhancement / Bug Fix)*:
+  - **Multi-Stage File Pairing (`pairMediaAndLyricFiles`)**: Fixed workspace and playlist drag-and-drop so dropping an audio/video file together with a lyric/subtitle/text file now pairs them even when their filenames differ, while strictly prioritizing matching filenames when dropping more than 2 files:
+    1. **Exact Basename Match** (case-insensitive, including relative folder paths).
+    2. **Prefix / Language-Tag Match** (e.g., `song.mp3` + `song.id.srt` or `song (official).mp4` + `song.lrc`, longest match first).
+    3. **Positional Fallback Pairing** for remaining unpaired media and lyric files.
+  - **Expanded Subtitle & Plain-Text Support**: Added universal parsing (`parseLyricFileContent`) for **`.txt`** (auto-detects synced LRC/SRT/VTT/SUB/ASS cues inside `.txt` or falls back to paragraph-preserving plain text), **`.sub`** (*SubViewer* and *MicroDVD*), **`.ass` / `.ssa`**, **`.elrc`**, and **`.json`** across drag-and-drop, manual lyric upload, playback, and video export.
+  - **Async State & Embedded Lyrics Safeguards**: Fixed stale-closure and async `jsmediatags` race conditions in `App.tsx` where dropping mismatched-name lyric files could be overwritten by embedded metadata lyrics or cleared on playlist sync, and ensured multi-track drops cue the first track cleanly while queuing remaining paired tracks in the playlist.
+
 # 2.3.18
 
 ## What's New

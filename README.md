@@ -1,13 +1,10 @@
-<div align="center">
-  <img src="public/icon.svg" width="88" />
-  <h1>dokidoki 字幕播放器</h1>
-</div>
+# dokidoki 字幕播放器
 
 为「**音频播客 / 无背景音乐的视频 + 字幕**」这个场景改的本地播放器。字幕占满主画面，视频缩在左侧小窗里，可以随时调出整条字幕文稿跳转。
 
 Demo: https://dokidoki-6mc.pages.dev/
 
-由 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker)（v2.3.18）优化而得。
+由 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker) 优化而得，已同步上游 **v2.4.0**。
 
 ![主界面](docs/A0-空状态-中文界面.png)
 
@@ -17,41 +14,15 @@ Demo: https://dokidoki-6mc.pages.dev/
 
 | 改动 | 说明 |
 | :--- | :--- |
-| **中文界面** | 主界面 + 三个设置面板（渲染设置 / 视觉编辑器 / 播放列表）全部汉化，右上角一键切换中英文。字体名（Roboto）、编解码器名（H.264）、格式缩写（SRT / VTT）刻意保留英文 |
-| **悬浮视频小窗** | 视频只在左侧小窗播放，主画面背景保持不变。`W` 键显示 / 隐藏，关掉后点底部「恢复视频小窗」按钮也能找回来。可拖动、可拖右下角缩放，位置和大小会记住 |
-| **字幕频谱对齐** | 见下一节 |
+| **中文界面** | 主界面 + 三个设置面板（渲染设置 / 视觉编辑器 / 播放列表）+ 三套特殊预设的专属面板全部汉化，右上角一键切换中英文。字体名（Roboto）、编解码器名（H.264）、格式缩写（SRT / VTT）刻意保留英文 |
+| **悬浮视频小窗** | 视频只在左侧小窗播放，主画面背景保持不变。`W` 键显示 / 隐藏，关掉后点底部「恢复视频小窗」按钮也能找回来。可拖动、可拖右下角缩放，位置和大小会记住。选中特殊预设时小窗默认让位，但按 `W` 仍可强行唤出 |
+| **内置中文字体** | 仓库内嵌 ChillRoundM 寒蝉圆体与 OPPOSans 粗体（WOFF2），断网可用。字体改为「选中时才加载」，启动时不再预拉 Google Fonts |
+| **三套特殊视觉预设** | 继承上游 v2.4.0：经典卡片 / 全屏歌词 / 泡泡游戏，默认字体从 Space Grotesk 改为内置的 ChillRoundM，无需联网 |
 | **拖放配对** | 媒体和字幕文件名完全不一样也能自动配对；先拖字幕再拖音频，字幕不会被冲掉 |
 | **配色** | 近黑底 + 暖琥珀，去掉原来的紫色 |
 | **完全离线** | 加载后不再请求任何外部地址，断网可用 |
 
 顺手修掉的几个旧问题：设置面板原来不跟着切语言；视频会被自动设成主背景；两个底部 tooltip 标的按键是错的（「播放列表 (L)」实际是 `P`，「快捷键 (Y)」实际是 `K`）。
-
----
-
-## 字幕频谱对齐
-
-场景是音频播客和没有背景音乐的采访视频。这类素材的人声起音点很清楚，所以可以靠频谱把字幕位置找回来。
-
-**单锚点 —— 整体平移**
-
-1. 播放到某一行，或直接在字幕列表里点那一行
-2. 点底部的十字准星按钮
-3. 它在这行字幕附近的时间窗里找**起音强度最大的位置**，把这行吸附过去，然后按差值整体平移整条时间轴
-
-**双锚点 —— 修正累积漂移**
-
-字幕「越到后面越偏」很常见，通常是导出时的累积误差。做法是在文件**开头附近**和**结尾附近**各点一行吸附，两个 offset 之间做线性插值，每条字幕拿到自己的修正值。如果两个锚点算出来的偏移差得很小（小于 0.1 秒），说明就是单纯平移，取平均值即可。
-
-算法在 `utils/onsetDetect.ts`：借 `decodeAudioData` 顺手在 8kHz 的 `OfflineAudioContext` 上解码（避免 48kHz 立体声把内存撑爆）→ 200–3500Hz 带通滤出人声频段 → 10ms 短时 RMS → 正向一阶差分得起音强度 → 找局部极大值，再用抛物线插值求亚帧峰位。36 分钟的播客大约跑 5–14 秒。
-
-**手动微调 ±0.1s**
-
-底部那组上下箭头是「整条时间轴」的微调，不是只挪当前行：
-
-- `+0.1s` = 每行时间往后推，字幕相对音频**出现得更晚**
-- `-0.1s` = 时间往前提，字幕**出现得更早**
-
-每次点击会弹一条回执，写明当前行的前后时间（例如「第 3 行 7.70s → 7.80s」）。0.1 秒的位移在画面上几乎看不出来，只有恰好在某行的边界上才会换行，所以别靠肉眼判断有没有生效——看回执和进度条时间更准。
 
 ---
 
@@ -76,7 +47,9 @@ Demo: https://dokidoki-6mc.pages.dev/
 | `B` / `N` | 上一首 / 下一首 |
 | `←` `→` | 后退 / 前进 5 秒 |
 | `↑` `↓` | 播放列表里换曲 / 播放器里滚动字幕 |
-| `+` / `-` | 字幕字号 |
+| `+` / `-` | 当前行字号 |
+| `6` / `7` | 上下行字号 |
+| `4` / `5` | 行距 |
 | `M` | 静音 |
 | `R` | 循环模式 |
 | `1` `2` `3` | 载入 音频·视频 / 字幕 / 字体 |
@@ -91,6 +64,8 @@ Demo: https://dokidoki-6mc.pages.dev/
 | `I` / `Y` | 顶部信息栏 / 底部控制栏 |
 | `F` | 全屏 |
 | `8` `9` `0` | 界面缩放 减 / 加 / 复位 |
+| `J` | 切换视觉预设 |
+| `L` | 随机生成一套配置 |
 | `Ctrl+Shift+E` | 导出视频 |
 
 鼠标：双击画面切极简模式；点字幕行跳到该时间；点当前高亮的那行复制文字。
@@ -100,7 +75,8 @@ Demo: https://dokidoki-6mc.pages.dev/
 ## 支持的文件
 
 - **音频 / 视频**：能不能放取决于浏览器自身解码能力。mp3、wav、flac、ogg、m4a、aac、opus 没问题；mp4、mov、webm、mkv 只要里面是 H.264 / H.265 + AAC 也没问题。**avi、wmv、flv 基本放不出来** —— 这个版本没有抽音轨兜底，遇到这类格式先转成 mp4 或 mp3。
-- **字幕 / 歌词**：`.lrc`（含增强型）、`.srt`、`.vtt`（含词级时间戳）、`.ttml`、`.xml`
+- **字幕 / 歌词**：27 种扩展名，含 `.lrc`（标准与增强）、`.elrc`、`.lrcx`、`.srt`、`.vtt`（含词级时间戳）、`.ttml` / `.dfxp` / `.xml`、`.ass` / `.ssa`（含 `\k` 卡拉OK）、`.sub` / `.sbv`、`.smi` / `.sami`、`.applejson`（Apple Music JSON）、`.lyricsfile` / `.yaml`、`.srv1`–`.srv3` / `.json3`（YouTube 字幕）、`.audacity` / `.labels`、`.json`、`.txt`
+- **封面与内嵌歌词**：按魔数解析，覆盖 25+ 格式（MP3/ID3v2、FLAC、Ogg Vorbis/Opus、M4A/ALAC、WAV/RF64、AIFF、WMA、WavPack/APE、DSD）。FLAC 的 PICTURE 块和内嵌 LRC 都能读出来
 - **字体**：`.ttf` `.otf` `.woff` `.woff2`。内置 ChillRoundM 寒蝉圆体（默认）和 OPPOSans 粗体
 - 拖入时可以把「媒体 + 字幕」一起拖进来，文件名不一样也会自动配对
 
@@ -109,8 +85,8 @@ Demo: https://dokidoki-6mc.pages.dev/
 ## 已知限制
 
 - 播放格式受浏览器解码能力限制，见上一节
-- 频谱对齐对**无背景音乐**的素材效果最好；有 BGM 时鼓点会干扰起音检测，可能吸到鼓点上
 - 渲染长视频（比如 1080p 一小时的播客）很吃内存，建议分段
+- **部署到 Cloudflare Pages 时**，`public/ffmpeg/ffmpeg-core.wasm` 有 31.2 MB，超过 25 MiB 的单文件上限。用 `offline/准备 Cloudflare 产物.py` 生成剔除该文件的 `dist-cf/` 再上传；FFmpeg 引擎会自动回落到 CDN（首次使用时联网一次）
 - 上游仓库没有声明许可证，这个 fork 也不声明
 
 ---
@@ -123,9 +99,10 @@ Demo: https://dokidoki-6mc.pages.dev/
 App.tsx                 主界面（播放器 / 字幕 / 悬浮小窗 / 快捷键）
 components/             渲染设置、视觉编辑器、播放列表、悬浮小窗等
 locales/zh.ts           主界面词条
-locales/zhPanels.ts     三个设置面板的词条
-utils/onsetDetect.ts    字幕频谱吸附
-utils/parsers.ts        LRC / SRT / VTT / TTML 解析
+locales/zhPanels.ts     三个设置面板 + 特殊预设面板的词条
+specialPresets/         三套特殊视觉预设（经典卡片 / 全屏歌词 / 泡泡游戏）
+utils/parsers.ts        LRC / SRT / VTT / TTML / ASS / AppleJSON 等 27 种格式解析
+utils/embeddedCover.ts  25+ 格式的封面与元数据魔数提取
 offline/                离线启动器与打包脚本
 docs/                   界面截图
 public/fonts/           内置字体（已转 woff2）

@@ -184,6 +184,12 @@ export const loadGoogleFonts = () => {
 
         const params = Array.from(families).map(f => {
             const cleanName = f.replace(/['"]/g, '');
+            if (cleanName === 'Inter') {
+                return `family=Inter:wght@400;500;600;700`;
+            }
+            if (cleanName === 'JetBrains Mono') {
+                return `family=JetBrains+Mono:wght@400;500;700`;
+            }
             if (singleWeightFonts.includes(cleanName)) {
                 return `family=${f.replace(/ /g, '+')}`;
             }
