@@ -1,6 +1,7 @@
 import React, { useId, useRef } from 'react';
 import { Check, Palette, Type, Upload, RotateCcw, Trash2 } from '../components/Icons';
 import { applyFontSizeScaleChange } from '../components/RenderSettings';
+import { fontGroups, ensureFontLoaded, firstFontFamily } from '../utils/fonts';
 import type { RenderConfig } from '../types';
 import { translate, loadLang } from '../locales';
 import {
@@ -188,14 +189,14 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
                 <div className="flex items-center gap-2 bg-zinc-800 p-1.5 rounded-lg border border-white/10">
                   <input
                     type="color"
-                    aria-label="Custom Accent Color"
+                    aria-label={t('Custom Accent Color')}
                     value={normalizeHex6(common.customAccent, '#E8A33D').toLowerCase()}
                     onChange={(e) => updateCommon({ customAccent: e.target.value.toUpperCase() })}
                     className="w-7 h-6 rounded cursor-pointer bg-transparent border-none shrink-0"
                   />
                   <input
                     type="text"
-                    aria-label="Custom Accent Hex"
+                    aria-label={t('Custom Accent Hex')}
                     maxLength={7}
                     value={common.customAccent}
                     onChange={(e) => {
@@ -221,14 +222,14 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
                 <div className="flex items-center gap-2 bg-zinc-800 p-1.5 rounded-lg border border-white/10">
                   <input
                     type="color"
-                    aria-label="Custom Background Color"
+                    aria-label={t('Custom Background Color')}
                     value={normalizeHex6(common.customBg, '#14121A').toLowerCase()}
                     onChange={(e) => updateCommon({ customBg: e.target.value.toUpperCase() })}
                     className="w-7 h-6 rounded cursor-pointer bg-transparent border-none shrink-0"
                   />
                   <input
                     type="text"
-                    aria-label="Custom Background Hex"
+                    aria-label={t('Custom Background Hex')}
                     maxLength={7}
                     value={common.customBg}
                     onChange={(e) => {
@@ -258,6 +259,64 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
             </button>
           </div>
         )}
+      </div>
+
+      {/* Karaoke / Highlight color — 预设模式下独立于「高亮效果」控件，
+          否则 highlightEffect 为 none 时无法调色 */}
+      <div className="space-y-2">
+        <div className="flex justify-between items-center">
+          <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1 flex items-center gap-1.5">
+            <Palette size={12} /> {t('Karaoke highlight color')}
+          </span>
+          <button
+            type="button"
+            onClick={() => setConfig({ ...config, useCustomHighlightColors: !config.useCustomHighlightColors })}
+            className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
+              config.useCustomHighlightColors
+                ? 'bg-purple-600/40 text-purple-200 border border-purple-500/50'
+                : 'bg-zinc-800 text-zinc-400 border border-white/5 hover:text-zinc-200'
+            }`}
+          >
+            {config.useCustomHighlightColors ? t('Custom') : t('Follow theme')}
+          </button>
+        </div>
+        <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 rounded-lg px-2 py-1.5">
+          <input
+            id="preset-highlight-color"
+            type="color"
+            aria-label={t('Karaoke highlight color')}
+            value={config.highlightColor || '#E8A33D'}
+            onChange={(e) => setConfig({
+              ...config,
+              useCustomHighlightColors: true,
+              highlightColor: e.target.value,
+              highlightBackground: e.target.value,
+            })}
+            className="w-8 h-6 rounded cursor-pointer bg-transparent border-none shrink-0"
+          />
+          <input
+            id="preset-highlight-color-hex"
+            type="text"
+            aria-label={t('Karaoke highlight color hex')}
+            value={config.highlightColor || '#E8A33D'}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (/^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+                const hex = normalizeHex6(v, '#E8A33D');
+                setConfig({
+                  ...config,
+                  useCustomHighlightColors: true,
+                  highlightColor: hex,
+                  highlightBackground: hex,
+                });
+              }
+            }}
+            className="bg-transparent border-none text-[10px] text-zinc-300 font-mono w-full focus:outline-none uppercase"
+          />
+        </div>
+        <p className="text-[10px] text-zinc-500 leading-relaxed px-1">
+          {t('Used by word-by-word sweeping and active line highlighting.')}
+        </p>
       </div>
 
       {/* Backdrop Mode & Cover Blur */}
@@ -299,7 +358,7 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
             <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 rounded-lg px-2 py-1.5">
               <input
                 type="range"
-                aria-label="Special Preset Background Blur"
+                aria-label={t('Special Preset Background Blur')}
                 min={0}
                 max={100}
                 step={5}
@@ -319,8 +378,8 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
       {/* Video as Cover toggle */}
       {hasVideoTrack && (
         <SpecialToggleRow
-          label="Use Video as Cover"
-          description="Play live video inside the cover slot"
+          label={t('Use Video as Cover')}
+          description={t('Play live video inside the cover slot')}
           checked={common.videoCover}
           onChange={(val) => updateCommon({ videoCover: val })}
         />
@@ -328,33 +387,64 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
 
       {/* Typography & Custom Font */}
       <div className="space-y-2">
-        <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1 flex items-center gap-1.5">
-          <Type size={12} /> Typography &amp; Font
-        </span>
-        <div className="grid grid-cols-2 gap-1.5">
-          {FONT_PRESET_OPTIONS.map((f) => {
-            const isSelected = common.fontPreset === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => updateCommon({ fontPreset: f.id })}
-                style={f.id !== 'app' ? { fontFamily: f.family } : undefined}
-                className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg border text-xs transition-all text-left ${
-                  f.id === 'app' ? 'col-span-2' : ''
-                } ${
-                  isSelected
-                    ? 'bg-purple-600/40 border-purple-500 text-white font-semibold shadow-[0_0_10px_rgba(147,51,234,0.25)]'
-                    : 'bg-zinc-800/50 border-white/5 text-zinc-400 hover:border-white/20 hover:text-zinc-200'
-                }`}
-              >
-                <span className="truncate">
-                  {f.id === 'app' && customFontName ? `Custom: ${customFontName}` : f.label}
-                </span>
-                {isSelected && <Check size={12} className="text-purple-200 shrink-0" />}
-              </button>
-            );
-          })}
+        <div className="flex justify-between items-center">
+          <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1 flex items-center gap-1.5">
+            <Type size={12} /> {t('Typography & Font')}
+          </span>
+          {common.fontPreset !== 'app' && (
+            <button
+              type="button"
+              onClick={() => updateCommon({ fontPreset: 'app' })}
+              className="text-[10px] text-zinc-500 hover:text-purple-300 transition-colors"
+            >
+              {t('Use app font')}
+            </button>
+          )}
+        </div>
+
+        {/* 与主画面一致的完整字体下拉：直接复用主界面的 fontGroups */}
+        <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 rounded-lg px-2 py-1.5">
+          <Type size={12} className="text-zinc-500 shrink-0" />
+          <select
+            aria-label={t('Special preset font')}
+            value={common.fontPreset === 'app' ? (config.fontFamily || '') : `preset:${common.fontPreset}`}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) return;
+              if (v.startsWith('preset:')) {
+                updateCommon({ fontPreset: v.slice(7) as SpecialFontPreset });
+                return;
+              }
+              // 选了具体字体：切到「跟随界面字体」并把界面字体设为该值
+              ensureFontLoaded(v);
+              setConfig({
+                ...config,
+                fontFamily: v,
+                specialPresets: {
+                  ...sp,
+                  common: { ...common, fontPreset: 'app' },
+                },
+              });
+            }}
+            className="flex-1 min-w-0 bg-transparent border-none text-xs text-zinc-200 focus:outline-none cursor-pointer"
+          >
+            <optgroup label={t('Preset fonts')}>
+              {FONT_PRESET_OPTIONS.filter((f) => f.id !== 'app').map((f) => (
+                <option key={f.id} value={`preset:${f.id}`} className="bg-zinc-900">
+                  {f.label}
+                </option>
+              ))}
+            </optgroup>
+            {fontGroups.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map((o) => (
+                  <option key={o.value} value={o.value} className="bg-zinc-900">
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
 
         <input
@@ -397,7 +487,7 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
             className="w-full flex items-center justify-center gap-2 bg-zinc-800/50 border border-dashed border-white/10 hover:border-purple-500/50 rounded-lg px-3 py-2.5 text-zinc-400 hover:text-purple-300 transition-colors"
           >
             <Upload size={14} />
-            <span className="text-xs">Upload Custom Font (.ttf, .otf, .woff2)</span>
+            <span className="text-xs">{t('Upload Custom Font (.ttf, .otf, .woff2)')}</span>
           </button>
         )}
       </div>
@@ -434,7 +524,7 @@ export const SpecialSharedSettings: React.FC<SpecialSharedSettingsProps> = ({
           </span>
           <input
             type="range"
-            aria-label="Special Preset Font Scale"
+            aria-label={t('Special Preset Font Scale')}
             min={0.5}
             max={2.0}
             step={0.05}

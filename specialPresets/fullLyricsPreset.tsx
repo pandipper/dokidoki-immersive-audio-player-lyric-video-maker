@@ -811,7 +811,7 @@ const FullLyricsSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
             }`}
           >
-            Off (Crisp)
+            {t('Off (Crisp)')}
           </button>
           <button
             type="button"
@@ -840,7 +840,7 @@ const FullLyricsSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
             }`}
           >
-            Off (Whole Line)
+            {t('Off (Whole Line)')}
           </button>
           <button
             type="button"
@@ -851,7 +851,7 @@ const FullLyricsSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
             }`}
           >
-            On (Word Sweep)
+            {t('On (Word Sweep)')}
           </button>
         </div>
       </div>
@@ -859,7 +859,7 @@ const FullLyricsSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
       {/* Song Part Labels */}
       <div className="space-y-1.5">
         <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">
-          Song Part Labels (Verse / Chorus)
+          {t('Song Part Labels (Verse / Chorus)')}
         </span>
         <div className="flex bg-zinc-800 p-1 rounded-lg border border-white/5 gap-1">
           <button
@@ -890,14 +890,14 @@ const FullLyricsSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
       {/* HUD & Waveform Strip Toggles */}
       <div className="space-y-2">
         <SpecialToggleRow
-          label="Top Track HUD"
-          description="Show cover thumbnail, title & artist header"
+          label={t('Top Track HUD')}
+          description={t('Show cover thumbnail, title & artist header')}
           checked={fullCfg.showTopHud}
           onChange={(val) => updateFull({ showTopHud: val })}
         />
         <SpecialToggleRow
-          label="Bottom Mini Waveform"
-          description="Show reactive waveform strip at the bottom"
+          label={t('Bottom Mini Waveform')}
+          description={t('Show reactive waveform strip at the bottom')}
           checked={fullCfg.showBottomWaveform}
           onChange={(val) => updateFull({ showBottomWaveform: val })}
         />

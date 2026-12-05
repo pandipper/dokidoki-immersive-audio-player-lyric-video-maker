@@ -293,7 +293,7 @@ function drawClassicLyricsBlock(
 
           if (!item.isCurrent) {
             ctx.save();
-            ctx.globalAlpha = edgeAlpha * (isPast ? 0.38 + 0.58 * item.act : 0.32);
+            ctx.globalAlpha = edgeAlpha * (isPast ? 0.55 + 0.4 * item.act : 0.48);
             ctx.fillStyle = theme.titleColor;
             ctx.fillText(w.text, curX, rowY);
             ctx.restore();
@@ -322,7 +322,7 @@ function drawClassicLyricsBlock(
             ctx.translate(wcx, rowY + liftY);
             ctx.scale(popScale, popScale);
             ctx.translate(-wcx, -(rowY + liftY));
-            ctx.globalAlpha = edgeAlpha * (isSung ? 0.96 : 0.34);
+            ctx.globalAlpha = edgeAlpha * (isSung ? 0.96 : 0.55);
             ctx.fillStyle = theme.titleColor;
             ctx.fillText(w.text, curX, rowY + liftY);
 
@@ -359,8 +359,8 @@ function drawClassicLyricsBlock(
   }
   ctx.restore();
 
-  const fz = Math.min(areaH * 0.22, H * 0.06);
-  const fr = clamp(fz / Math.max(1, layer.c.height), 0, 0.48);
+  const fz = Math.min(areaH * 0.13, H * 0.035);
+  const fr = clamp(fz / Math.max(1, layer.c.height), 0, 0.3);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'destination-in';
@@ -400,7 +400,13 @@ function renderClassicCardFrame(rc: SpecialPresetRenderContext) {
 
   const common = getCommonConfig(renderConfig);
   const classic = getClassicConfig(renderConfig);
-  const { theme, accent } = resolveThemeAndAccent(common, coverImg, coverCacheKey);
+  const { theme, accent: themeAccent } = resolveThemeAndAccent(common, coverImg, coverCacheKey);
+  // 卡拉OK 逐词高亮颜色：优先用「渲染设置 → 高亮颜色」，未启用自定义时回落到主题强调色
+  const karaokeAccent =
+    renderConfig.useCustomHighlightColors && renderConfig.highlightColor
+      ? renderConfig.highlightColor
+      : themeAccent;
+  const accent = karaokeAccent;
   const { displayFont, bodyFont, monoFont } = resolveSpecialFonts(common, renderConfig, customFontName);
   const textScale = clamp(renderConfig.fontSizeScale || 1.0, 0.5, 2.2);
   const align = renderConfig.textAlign || 'center';
@@ -480,15 +486,16 @@ function renderClassicCardFrame(rc: SpecialPresetRenderContext) {
   const colLeft = colCx - colW / 2;
   const colRight = colCx + colW / 2;
   const tsc = Math.max(0.92, textScale);
+  // 标题区整体上移并收紧：原布局里标题/署名/规格三行占掉 1/4 高度，把歌词区压得很小。
   const titleY0 = landscape
     ? showLyricsBlock
-      ? H * 0.2
+      ? H * 0.14
       : H * 0.27
     : fullCover
-    ? H * 0.085 + W * 0.62 + H * 0.075
-    : coverY + coverSize + H * 0.075;
-  const artistY0 = titleY0 + (landscape ? H * 0.085 : H * 0.048) * tsc;
-  const infoY0 = artistY0 + (landscape ? H * 0.07 : H * 0.042) * tsc;
+    ? H * 0.085 + W * 0.62 + H * 0.06
+    : coverY + coverSize + H * 0.055;
+  const artistY0 = titleY0 + (landscape ? H * 0.048 : H * 0.034) * tsc;
+  const infoY0 = artistY0 + (landscape ? H * 0.038 : H * 0.028) * tsc;
   const textAnchorX = align === 'left' ? colLeft : align === 'right' ? colRight : colCx;
 
   ctx.save();
@@ -678,8 +685,8 @@ function renderClassicCardFrame(rc: SpecialPresetRenderContext) {
       H,
       left: colLeft,
       right: colRight,
-      top: infoY0 + (landscape ? H * 0.035 : H * 0.025),
-      bottom: waveY - (landscape ? H * 0.03 : H * 0.022),
+      top: infoY0 + (landscape ? H * 0.022 : H * 0.018),
+      bottom: waveY - (landscape ? H * 0.022 : H * 0.016),
       landscape,
       align,
       trackTime: time,
@@ -857,12 +864,14 @@ const ClassicCardSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
             }`}
           >
-            On
+            {t('On')}
           </button>
         </div>
         {!aspectFriendly && (
           <p className="text-[10px] text-purple-300/80 leading-relaxed px-1">
-            Note: Compact lyrics appear in landscape/tall frames (16:9, 9:16, 3:2, 2:3, 3:4). In {aspectRatio}, space is reserved for the cover &amp; waveform.
+            {t('Note: Compact lyrics appear in landscape/tall frames (16:9, 9:16, 3:2, 2:3, 3:4). In')}{' '}
+            {aspectRatio}
+            {t(', space is reserved for the cover & waveform.')}
           </p>
         )}
       </div>
@@ -883,7 +892,7 @@ const ClassicCardSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
               }`}
             >
-              Off (Whole Line)
+              {t('Off (Whole Line)')}
             </button>
             <button
               type="button"
@@ -894,7 +903,7 @@ const ClassicCardSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
               }`}
             >
-              On (Word Sweep)
+              {t('On (Word Sweep)')}
             </button>
           </div>
         </div>
@@ -903,14 +912,14 @@ const ClassicCardSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
       {/* Extra Classic Info Toggles */}
       <div className="space-y-2">
         <SpecialToggleRow
-          label="Audio Spec Info"
-          description="Show sample rate, channels & format"
+          label={t('Audio Spec Info')}
+          description={t('Show sample rate, channels & format')}
           checked={classic.showInfoLine}
           onChange={(val) => updateClassic({ showInfoLine: val })}
         />
         <SpecialToggleRow
-          label="Timestamp"
-          description="Show current / total time counter"
+          label={t('Timestamp')}
+          description={t('Show current / total time counter')}
           checked={classic.showTimeLabel}
           onChange={(val) => updateClassic({ showTimeLabel: val })}
         />

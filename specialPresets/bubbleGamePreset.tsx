@@ -960,7 +960,7 @@ const BubbleGameSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
           </div>
           <input
             type="text"
-            aria-label="Bubble Game Emoji List"
+            aria-label={t('Bubble Game Emoji List')}
             value={gameCfg.emojis}
             onChange={(e) => updateGame({ emojis: e.target.value })}
             placeholder={DEFAULT_BUBBLE_GAME_EMOJIS}
@@ -1033,8 +1033,8 @@ const BubbleGameSettingsPanel: React.FC<SpecialPresetSettingsProps> = ({
 
       {/* Bottom Game HUD Toggle */}
       <SpecialToggleRow
-        label="Game Score & Progress HUD"
-        description="Show cover art, star score & progress bar"
+        label={t('Game Score & Progress HUD')}
+        description={t('Show cover art, star score & progress bar')}
         checked={gameCfg.showHud}
         onChange={(val) => updateGame({ showHud: val })}
       />

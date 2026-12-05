@@ -639,4 +639,43 @@ export const zhPanels: Record<string, string> = {
     'Auto Adjust Prev/Next Font Size': '自动同步上下行字号',
     'Automatically adjust Prev/Next font size when Current Font Size changes':
         '调整当前行字号时，自动按比例同步上下行字号',
+
+    // ── 特殊预设：剩余控件与开关说明 ──────────────────────────────
+    'Play live video inside the cover slot': '在封面位置播放实时视频',
+    'Theme & Colors': '主题与配色',
+    'Reset Custom Theme Colors': '恢复默认主题配色',
+    'Uses the Background Source below (Timeline, Custom Image/Video, or Three.js 3D scene) behind this layout.':
+        '使用下方「背景来源」（时间轴 / 自定义图片视频 / Three.js 3D 场景）作为本布局的底板。',
+    'Typography & Font': '字体与排版',
+    'Preset fonts': '预设字体',
+    'Karaoke highlight color': '卡拉OK 高亮色',
+    'Karaoke highlight color hex': '卡拉OK 高亮色（十六进制）',
+    'Used by word-by-word sweeping and active line highlighting.':
+        '用于逐词扫过与当前行高亮。',
+    'Follow theme': '跟随主题',
+    'Use app font': '跟随界面字体',
+    'Special preset font': '预设字体选择',
+    'On': '开',
+    'Note: Compact lyrics appear in landscape/tall frames (16:9, 9:16, 3:2, 2:3, 3:4). In':
+        '紧凑歌词只在横屏或竖高画幅（16:9、9:16、3:2、2:3、3:4）中显示。当前画幅为',
+    ', space is reserved for the cover & waveform.':
+        '，空间留给封面与波形。',
+    // Classic Card 专属
+    'Audio Spec Info': '音频规格信息',
+    'Show sample rate, channels & format': '显示采样率、声道数与格式',
+    'Timestamp': '时间戳',
+    'Show current / total time counter': '显示当前时间 / 总时长',
+    'Off (Whole Line)': '关（整行高亮）',
+    'On (Word Sweep)': '开（逐词扫过）',
+    // Full Lyrics 专属
+    'Off (Crisp)': '关（清晰边缘）',
+    'Song Part Labels (Verse / Chorus)': '段落标签（主歌 / 副歌）',
+    'Top Track HUD': '顶部曲目信息条',
+    'Show cover thumbnail, title & artist header': '显示封面缩略图、标题与歌手',
+    'Bottom Mini Waveform': '底部迷你波形',
+    'Show reactive waveform strip at the bottom': '在底部显示动态波形条',
+    // Bubble Game 专属
+    'Bubble Game Emoji List': '泡泡游戏表情列表',
+    'Game Score & Progress HUD': '游戏得分与进度显示',
+    'Show cover art, star score & progress bar': '显示封面、星标得分与进度条',
 };
