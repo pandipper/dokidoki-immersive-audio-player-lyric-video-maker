@@ -1,36 +1,42 @@
 # dokidoki 字幕播放器
 
-为「**音频播客 / 无背景音乐的视频 + 字幕**」这个场景改的本地播放器。字幕占满主画面，视频缩在左侧小窗里，可以随时调出整条字幕文稿跳转。
+给音频播客、以及没有背景音乐的视频配字幕用的本地播放器。字幕占主画面，视频缩在左侧小窗里。
 
-Demo: https://dokidoki-6mc.pages.dev/
+在线版：https://dokidoki-6mc.pages.dev/
 
-由 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker) 优化而得，已同步上游 **v2.4.0**。
+基于 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker)，已同步到上游 v2.4.0。
 
 ![主界面](docs/A0-空状态-中文界面.png)
 
 ---
 
-## 相比原版改了什么
+## 相对上游的改动
 
-| 改动 | 说明 |
+| 项 | 说明 |
 | :--- | :--- |
-| **中文界面** | 主界面 + 三个设置面板（渲染设置 / 视觉编辑器 / 播放列表）+ 三套特殊预设的专属面板全部汉化，右上角一键切换中英文。字体名（Roboto）、编解码器名（H.264）、格式缩写（SRT / VTT）刻意保留英文 |
-| **悬浮视频小窗** | 视频只在左侧小窗播放，主画面背景保持不变。`W` 键显示 / 隐藏，关掉后点底部「恢复视频小窗」按钮也能找回来。可拖动、可拖右下角缩放，位置和大小会记住。选中特殊预设时小窗默认让位，但按 `W` 仍可强行唤出 |
-| **内置中文字体** | 仓库内嵌 ChillRoundM 寒蝉圆体与 OPPOSans 粗体（WOFF2），断网可用。字体改为「选中时才加载」，启动时不再预拉 Google Fonts |
-| **三套特殊视觉预设** | 继承上游 v2.4.0：经典卡片 / 全屏歌词 / 泡泡游戏，默认字体从 Space Grotesk 改为内置的 ChillRoundM，无需联网 |
-| **拖放配对** | 媒体和字幕文件名完全不一样也能自动配对；先拖字幕再拖音频，字幕不会被冲掉 |
-| **配色** | 近黑底 + 暖琥珀，去掉原来的紫色 |
-| **完全离线** | 加载后不再请求任何外部地址，断网可用 |
+| 中文界面 | 主界面、三个设置面板、三套特殊预设的专属面板均已汉化。右上角切换中英文。字体名、编解码器名、格式缩写保留英文 |
+| 悬浮视频小窗 | 视频只在左侧小窗播放，主画面背景不受影响。`W` 键开关；关掉后底部「恢复视频小窗」按钮可找回。可拖动、可拖右下角缩放，位置和尺寸会记住 |
+| 内置中文字体 | 仓库内嵌 ChillRoundM 寒蝉圆体与 OPPOSans 粗体（WOFF2），断网可用。字体改为选中时才加载，启动不再预拉 Google Fonts |
+| 三套特殊预设 | 经典卡片、全屏歌词、泡泡游戏。默认字体从 Space Grotesk（需联网）换成内置的 ChillRoundM |
+| 拖放配对 | 媒体与字幕文件名不同也能自动配对。先拖字幕再拖音频，字幕不会被冲掉 |
+| 配色 | 近黑底配暖琥珀，去掉了上游的紫色 |
+| 离线 | 页面加载后不再请求外部地址 |
 
-顺手修掉的几个旧问题：设置面板原来不跟着切语言；视频会被自动设成主背景；两个底部 tooltip 标的按键是错的（「播放列表 (L)」实际是 `P`，「快捷键 (Y)」实际是 `K`）。
+另外修了几处上游遗留问题：设置面板不跟随语言切换；视频会被自动设成主背景；两个底部 tooltip 标错了按键（「播放列表 (L)」实际是 `P`，「快捷键 (Y)」实际是 `K`）。
+
+### 与上游的取舍
+
+- 移除了频谱吸附对齐（`utils/onsetDetect.ts`）。这套算法针对人声起音做匹配，实际使用中校正效果有限，不如手动微调直接。
+- 移除了 Render Time Range (A-B) 的界面入口。底层实现保留但不可达（`renderRangeEnabled` 恒为 `false`），因为删除需要改动五个渲染器。
+- 选中特殊预设时，悬浮小窗默认让位给预设画面。按 `W` 或点底部按钮仍可唤出。
 
 ---
 
 ## 字幕列表的滚动跟随
 
-播放时列表会自动把当前行滚到中间。一旦你**手动滚动**（滚轮、触摸、拖滚动条），自动跟随就会暂停，方便往回翻着看；此时字幕区底部会浮出一个「定位当前字幕行」按钮，点一下回到正在播放的那一行，同时恢复自动跟随。
+播放时列表会把当前行滚到中间。手动滚动（滚轮、触摸、拖滚动条）后自动跟随暂停，方便往回翻；此时字幕区底部浮出「定位当前字幕行」，点一下回到正在播放的行并恢复跟随。
 
-换曲或重新载入字幕后，跟随会自动恢复。
+换曲或重新载入字幕后，跟随自动恢复。
 
 ![手动滚动后出现的定位按钮](docs/H1-手动滚动后定位按钮.png)
 
@@ -38,7 +44,7 @@ Demo: https://dokidoki-6mc.pages.dev/
 
 ## 快捷键
 
-按 `K` 看完整列表。常用的：
+按 `K` 查看完整列表。
 
 | 键 | 作用 |
 | :--- | :--- |
@@ -60,7 +66,7 @@ Demo: https://dokidoki-6mc.pages.dev/
 | `G` | 字幕显示模式 |
 | `Q` | 字幕可见性：默认 / 自动 |
 | `O` | 极简模式 |
-| `H` | 锁定界面（禁止自动隐藏） |
+| `H` | 锁定界面，禁止自动隐藏 |
 | `I` / `Y` | 顶部信息栏 / 底部控制栏 |
 | `F` | 全屏 |
 | `8` `9` `0` | 界面缩放 减 / 加 / 复位 |
@@ -68,41 +74,85 @@ Demo: https://dokidoki-6mc.pages.dev/
 | `L` | 随机生成一套配置 |
 | `Ctrl+Shift+E` | 导出视频 |
 
-鼠标：双击画面切极简模式；点字幕行跳到该时间；点当前高亮的那行复制文字。
+鼠标：双击画面切换极简模式；点字幕行跳到该时间；点当前高亮行复制文字。
 
 ---
 
 ## 支持的文件
 
-- **音频 / 视频**：能不能放取决于浏览器自身解码能力。mp3、wav、flac、ogg、m4a、aac、opus 没问题；mp4、mov、webm、mkv 只要里面是 H.264 / H.265 + AAC 也没问题。**avi、wmv、flv 基本放不出来** —— 这个版本没有抽音轨兜底，遇到这类格式先转成 mp4 或 mp3。
-- **字幕 / 歌词**：27 种扩展名，含 `.lrc`（标准与增强）、`.elrc`、`.lrcx`、`.srt`、`.vtt`（含词级时间戳）、`.ttml` / `.dfxp` / `.xml`、`.ass` / `.ssa`（含 `\k` 卡拉OK）、`.sub` / `.sbv`、`.smi` / `.sami`、`.applejson`（Apple Music JSON）、`.lyricsfile` / `.yaml`、`.srv1`–`.srv3` / `.json3`（YouTube 字幕）、`.audacity` / `.labels`、`.json`、`.txt`
-- **封面与内嵌歌词**：按魔数解析，覆盖 25+ 格式（MP3/ID3v2、FLAC、Ogg Vorbis/Opus、M4A/ALAC、WAV/RF64、AIFF、WMA、WavPack/APE、DSD）。FLAC 的 PICTURE 块和内嵌 LRC 都能读出来
-- **字体**：`.ttf` `.otf` `.woff` `.woff2`。内置 ChillRoundM 寒蝉圆体（默认）和 OPPOSans 粗体
-- 拖入时可以把「媒体 + 字幕」一起拖进来，文件名不一样也会自动配对
+**音频 / 视频**：能否播放取决于浏览器解码能力。mp3、wav、flac、ogg、m4a、aac、opus 可用；mp4、mov、webm、mkv 只要封装的是 H.264 / H.265 + AAC 也可用。avi、wmv、flv 基本无法播放，这个版本没有抽音轨兜底，遇到这类格式先转成 mp4 或 mp3。
+
+**字幕 / 歌词**：`LYRIC_FILE_EXTENSIONS` 实际登记 26 个扩展名。
+
+- `.lrc`、`.elrc`、`.lrcx`（标准与增强）
+- `.srt`、`.vtt`（含词级时间戳）
+- `.ttml`、`.dfxp`、`.xml`
+- `.ass`、`.ssa`（含 `\k` 卡拉OK标签）
+- `.sub`、`.sbv`、`.smi`、`.sami`
+- `.applejson`（Apple Music JSON）
+- `.lyricsfile`、`.yaml`、`.yml`
+- `.srv1`–`.srv3`、`.json3`（YouTube 字幕）
+- `.audacity`、`.labels`
+- `.json`、`.txt`
+
+**封面与内嵌歌词**：按魔数解析，`AUDIO_VIDEO_EXTENSIONS` 登记 30 个扩展名，覆盖 MP3/ID3v2、FLAC、Ogg Vorbis/Opus、M4A/ALAC、WAV/RF64、AIFF、WMA/ASF、WavPack/APE/MPC/TTA、DSD 等容器。FLAC 的 PICTURE 块与内嵌 LRC 都能读出。
+
+**字体**：`.ttf`、`.otf`、`.woff`、`.woff2`。内置 ChillRoundM 寒蝉圆体（默认）与 OPPOSans 粗体。
+
+拖入时可以把「媒体 + 字幕」一起拖进来，文件名不同也能配对。
 
 ---
 
 ## 已知限制
 
-- 播放格式受浏览器解码能力限制，见上一节
-- 渲染长视频（比如 1080p 一小时的播客）很吃内存，建议分段
-- **部署到 Cloudflare Pages 时**，`public/ffmpeg/ffmpeg-core.wasm` 有 31.2 MB，超过 25 MiB 的单文件上限。用 `offline/准备 Cloudflare 产物.py` 生成剔除该文件的 `dist-cf/` 再上传；FFmpeg 引擎会自动回落到 CDN（首次使用时联网一次）
-- 上游仓库没有声明许可证，这个 fork 也不声明
+- 播放格式受浏览器解码能力限制，见上一节。
+- 渲染长视频（例如 1080p 一小时的播客）很吃内存，建议分段。
+- **音频码率上限分引擎**：FFmpeg 引擎可输出 AAC 320kbps；WebCodecs 引擎受浏览器限制，AAC 最高 192kbps（实测 Chrome 拒绝 256k 与 320k）。Realtime 引擎的码率由浏览器决定，无法配置。
+- **部署到 Cloudflare Pages**：`public/ffmpeg/ffmpeg-core.wasm` 有 31.2 MB，超过单文件 25 MiB 上限。先运行 `offline/准备 Cloudflare 产物.py` 生成剔除该文件的 `dist-cf/` 再上传。FFmpeg 引擎会自动回落到 CDN，首次使用时联网一次。
+- 上游仓库未声明许可证，本 fork 同样不声明。
 
 ---
 
-## 来源与目录
+## 本地运行
 
-上游完整的功能说明（英文 / 印尼文，覆盖渲染引擎、视觉编辑器、导出等所有能力）存档在 [`docs/README-upstream.md`](docs/README-upstream.md)。
+需要 Node.js。
+
+```powershell
+npm install
+npm run dev
+```
+
+浏览器打开终端提示的地址（通常是 `http://localhost:5173`）。
+
+打包：
+
+```powershell
+npm run build
+```
+
+### 部署到 Cloudflare Pages
+
+```powershell
+python offline/准备 Cloudflare 产物.py
+npx wrangler pages deploy dist-cf --project-name=dokidoki
+```
+
+该脚本会剔除超过 25 MiB 的 ffmpeg 核心文件，并检查其余文件是否合规。
+
+---
+
+## 目录
+
+上游完整功能说明（英文 / 印尼文）存档在 [`docs/README-upstream.md`](docs/README-upstream.md)。
 
 ```
-App.tsx                 主界面（播放器 / 字幕 / 悬浮小窗 / 快捷键）
-components/             渲染设置、视觉编辑器、播放列表、悬浮小窗等
+App.tsx                 主界面：播放器、字幕、悬浮小窗、快捷键
+components/             渲染设置、视觉编辑器、播放列表、悬浮小窗
 locales/zh.ts           主界面词条
-locales/zhPanels.ts     三个设置面板 + 特殊预设面板的词条
-specialPresets/         三套特殊视觉预设（经典卡片 / 全屏歌词 / 泡泡游戏）
-utils/parsers.ts        LRC / SRT / VTT / TTML / ASS / AppleJSON 等 27 种格式解析
-utils/embeddedCover.ts  25+ 格式的封面与元数据魔数提取
+locales/zhPanels.ts     设置面板与预设面板词条
+specialPresets/         三套特殊视觉预设
+utils/parsers.ts        26 种字幕格式解析
+utils/embeddedCover.ts  30 种音视频扩展名的封面与元数据提取
 offline/                离线启动器与打包脚本
 docs/                   界面截图
 public/fonts/           内置字体（已转 woff2）
