@@ -526,8 +526,10 @@ export async function renderWithFFmpeg(options: FFmpegRenderOptions): Promise<FF
     '-c:v', codecSettings.vcodec,
     ...codecSettings.args,
     '-c:a', 'aac',
-    '-b:a', '192k',
-    '-ar', '44100', // Force consistent sample rate for playlist concatenation compatibility
+    // FFmpeg 用自带的 WASM 编码器，不受浏览器 AudioEncoder 的码率上限约束，
+    // 这里给 320k；WebCodecs 引擎受浏览器能力限制，实际最高 AAC 192k。
+    '-b:a', '320k',
+    '-ar', '48000', // 320k AAC 需要 48kHz 才能达到目标码率
     '-ac', '2',     // Force stereo
     '-pix_fmt', 'yuv420p',
     '-movflags', '+faststart',

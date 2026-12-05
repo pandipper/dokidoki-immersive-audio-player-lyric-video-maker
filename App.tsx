@@ -2134,8 +2134,12 @@ function App() {
     const ffmpegRangeNotice = ffmpegRange?.enabled
       ? `\nTime Range (A - B): ${formatFlexibleTimecode(ffmpegRange.startTime, duration)} → ${formatFlexibleTimecode(ffmpegRange.endTime, duration)} (${formatFlexibleTimecode(ffmpegRange.clipDuration, duration)})`
       : '';
-    const confirmMsg = `Start FFmpeg rendering at ${resolution} (${aspectRatio})?${ffmpegRangeNotice}\n\nThis uses frame-by-frame capture for higher quality. Rendering may take several minutes.`;
-    const isConfirmed = await confirm(confirmMsg, "Start FFmpeg Rendering?");
+    const confirmMsg = tr('Start FFmpeg rendering at {resolution} ({aspect})?')
+      .replace('{resolution}', resolution)
+      .replace('{aspect}', aspectRatio)
+      + ffmpegRangeNotice
+      + `\n\n${tr('This uses frame-by-frame capture for higher quality. Rendering may take several minutes.')}`;
+    const isConfirmed = await confirm(confirmMsg, tr('Start FFmpeg Rendering?'));
     if (!isConfirmed) return;
 
     setShowRenderSettings(false);
@@ -2424,8 +2428,12 @@ function App() {
     const webCodecsRangeNotice = webCodecsRange?.enabled
       ? `\nTime Range (A - B): ${formatFlexibleTimecode(webCodecsRange.startTime, duration)} → ${formatFlexibleTimecode(webCodecsRange.endTime, duration)} (${formatFlexibleTimecode(webCodecsRange.clipDuration, duration)})`
       : '';
-    const confirmMsg = `Start WebCodecs rendering at ${resolution} @ ${renderFps}fps?\nResolution: ${w}x${h}${webCodecsRangeNotice}\n\nThis uses hardware acceleration and is very fast.`;
-    const isConfirmed = await confirm(confirmMsg, "Start WebCodecs Rendering?");
+    const confirmMsg = tr('Start WebCodecs rendering at {resolution} @ {fps}fps?')
+      .replace('{resolution}', resolution)
+      .replace('{fps}', String(renderFps))
+      + `\n${tr('Resolution:')} ${w}x${h}${webCodecsRangeNotice}`
+      + `\n\n${tr('This uses hardware acceleration and is very fast.')}`;
+    const isConfirmed = await confirm(confirmMsg, tr('Start WebCodecs Rendering?'));
     if (!isConfirmed) return;
 
     setShowRenderSettings(false);

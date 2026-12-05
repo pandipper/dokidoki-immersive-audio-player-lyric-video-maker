@@ -83,6 +83,18 @@ async function resampleAudioBuffer(audioBuffer: AudioBuffer, targetSampleRate: n
 }
 
 /**
+ * 目标音频码率：尽量高。
+ *
+ * 实测（Chrome 130+）：浏览器内置 AAC 编码器最高只接受 192 kbps，
+ * 256k / 320k 会被 isConfigSupported 判为不支持；Opus 则能到 320k。
+ * 这里优先 AAC（MP4 兼容性最好），从高到低探测，取第一个可用档位。
+ * 因此实际落地通常是 AAC 192k —— 这是浏览器能力上限，不是配置遗漏。
+ */
+const AUDIO_BITRATE_LADDER = [192_000, 160_000, 128_000, 96_000];
+/** Opus 回退时用更高档位（Opus 支持到 320k） */
+const OPUS_BITRATE_LADDER = [320_000, 256_000, 192_000, 128_000];
+
+/**
  * Get a supported audio configuration for AudioEncoder
  */
 async function getAudioConfig(sampleRate: number, numberOfChannels: number): Promise<{
@@ -91,42 +103,57 @@ async function getAudioConfig(sampleRate: number, numberOfChannels: number): Pro
     numberOfChannels: number,
     bitrate: number
 }> {
-    const aacConfig = {
-        codec: 'mp4a.40.2',
-        sampleRate,
-        numberOfChannels,
-        bitrate: 128_000
-    };
+    const hasProbe =
+        typeof AudioEncoder !== 'undefined' && 'isConfigSupported' in AudioEncoder;
 
-    if (typeof AudioEncoder !== 'undefined' && 'isConfigSupported' in AudioEncoder) {
+    // 依次尝试 AAC 的各档码率
+    for (const bitrate of AUDIO_BITRATE_LADDER) {
+        const aacConfig = {
+            codec: 'mp4a.40.2',
+            sampleRate,
+            numberOfChannels,
+            bitrate
+        };
+        if (!hasProbe) {
+            return aacConfig;
+        }
         try {
-            const aacSupport = await AudioEncoder.isConfigSupported(aacConfig);
-            if (aacSupport.supported) {
+            const support = await AudioEncoder.isConfigSupported(aacConfig);
+            if (support.supported) {
                 return aacConfig;
             }
         } catch (e) {
-            console.warn("AAC config check failed:", e);
-        }
-
-        const opusConfig = {
-            codec: 'opus',
-            sampleRate: 48000, // Opus usually prefers 48kHz
-            numberOfChannels,
-            bitrate: 128_000
-        };
-
-        try {
-            const opusSupport = await AudioEncoder.isConfigSupported(opusConfig);
-            if (opusSupport.supported) {
-                return opusConfig;
-            }
-        } catch (e) {
-            console.warn("Opus config check failed:", e);
+            console.warn(`AAC ${bitrate / 1000}k config check failed:`, e);
         }
     }
 
-    // Default to initial AAC config
-    return aacConfig;
+    // AAC 全档失败 → 回落到 Opus（48kHz 优先，可用更高码率）
+    if (hasProbe) {
+        for (const bitrate of OPUS_BITRATE_LADDER) {
+            const opusConfig = {
+                codec: 'opus',
+                sampleRate: 48000,
+                numberOfChannels,
+                bitrate
+            };
+            try {
+                const support = await AudioEncoder.isConfigSupported(opusConfig);
+                if (support.supported) {
+                    return opusConfig;
+                }
+            } catch (e) {
+                console.warn(`Opus ${bitrate / 1000}k config check failed:`, e);
+            }
+        }
+    }
+
+    // 最后兜底：AAC（交给编码器自行处理；通常能落到 192k）
+    return {
+        codec: 'mp4a.40.2',
+        sampleRate,
+        numberOfChannels,
+        bitrate: 192_000
+    };
 }
 
 /**
@@ -566,8 +593,6 @@ export async function renderPlaylistWithWebCodecs(
     onProgress(0, 'Decoding first track...');
     await preloadSpecialPresetAssets(preset, renderConfig);
 
-    const decodedTimelineAudio = await decodeTimelineAudioSlides(visualSlides, 44100, onLog);
-
     // 1. Decode first track's audio to get consistent sample rate and channels
     let firstAudioBuffer = await decodeAudio(tracks[0].audioFile);
 
@@ -581,6 +606,9 @@ export async function renderPlaylistWithWebCodecs(
 
     const sampleRate = firstAudioBuffer.sampleRate;
     const numberOfChannels = firstAudioBuffer.numberOfChannels;
+
+    // 时间轴音频按主音轨的实际采样率解码，避免混音时采样率不一致
+    const decodedTimelineAudio = await decodeTimelineAudioSlides(visualSlides, sampleRate, onLog);
 
     onProgress(2, 'Initializing WebCodecs Playlist Render...');
 

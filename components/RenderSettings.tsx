@@ -3018,7 +3018,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     {/* Song-Part & Background Vocal (x-bg) Options */}
                     <div className="space-y-2.5 pt-1">
                         <div className="space-y-1.5">
-                            <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">Song Part Tag</span>
+                            <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">{t('Song Part Tag')}</span>
                             <div className="flex bg-zinc-800 p-1 rounded-lg border border-white/5 gap-1">
                                 <button
                                     type="button"
@@ -3028,7 +3028,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                         : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                                         }`}
                                 >
-                                    Show
+                                    {t('Show')}
                                 </button>
                                 <button
                                     type="button"
@@ -3038,13 +3038,13 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                         : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                                         }`}
                                 >
-                                    Hide
+                                    {t('Hide')}
                                 </button>
                             </div>
                         </div>
 
                         <div className="space-y-1.5">
-                            <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">Background Tag (x-bg)</span>
+                            <span className="text-[10px] text-zinc-500 font-bold uppercase ml-1">{t('Background vocals (x-bg)')}</span>
                             <div className="flex bg-zinc-800 p-1 rounded-lg border border-white/5 gap-1">
                                 <button
                                     type="button"
@@ -3053,9 +3053,9 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                         ? 'bg-purple-600 text-white shadow-sm'
                                         : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                                         }`}
-                                    title="Automatically show and fade background vocals around their active timestamps"
+                                    title={t('Automatically show and fade background vocals around their active timestamps')}
                                 >
-                                    Auto Show/Hide
+                                    {t('Auto Show/Hide')}
                                 </button>
                                 <button
                                     type="button"
@@ -3064,9 +3064,9 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                         ? 'bg-purple-600 text-white shadow-sm'
                                         : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                                         }`}
-                                    title="Always display background vocals alongside lyrics"
+                                    title={t('Always display background vocals alongside lyrics')}
                                 >
-                                    Always Show
+                                    {t('Always Show')}
                                 </button>
                                 <button
                                     type="button"
@@ -3075,9 +3075,9 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                         ? 'bg-zinc-600 text-white shadow-sm'
                                         : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                                         }`}
-                                    title="Hide all x-bg / background vocal tags"
+                                    title={t('Hide all x-bg / background vocal tags')}
                                 >
-                                    Always Hide
+                                    {t('Always Hide')}
                                 </button>
                             </div>
                         </div>

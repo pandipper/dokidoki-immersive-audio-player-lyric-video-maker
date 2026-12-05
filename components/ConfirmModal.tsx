@@ -69,7 +69,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({ isOpen, message, onConfirm,
                         </div>
                         <div className="flex-1">
                             <h3 className="text-lg font-bold text-white mb-2">{title || t('Confirm Action')}</h3>
-                            <p className="text-zinc-400 text-sm leading-relaxed">
+                            <p className="text-zinc-400 text-sm leading-relaxed whitespace-pre-line">
                                 {message}
                             </p>
                         </div>

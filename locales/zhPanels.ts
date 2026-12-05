@@ -653,6 +653,17 @@ export const zhPanels: Record<string, string> = {
     'Used by word-by-word sweeping and active line highlighting.':
         '用于逐词扫过与当前行高亮。',
     'Follow theme': '跟随主题',
+    // 段落标签 / 背景和声
+    'Song Part Tag': '段落标签',
+    'Background vocals (x-bg)': '背景和声（x-bg）',
+    'Auto Show/Hide': '自动显隐',
+    'Always Show': '始终显示',
+    'Always Hide': '始终隐藏',
+    'Automatically show and fade background vocals around their active timestamps':
+        '在背景和声的时间范围内自动淡入淡出',
+    'Always display background vocals alongside lyrics':
+        '背景和声始终与主歌词一起显示',
+    'Hide all x-bg / background vocal tags': '隐藏全部 x-bg 背景和声',
     'Use app font': '跟随界面字体',
     'Special preset font': '预设字体选择',
     'On': '开',

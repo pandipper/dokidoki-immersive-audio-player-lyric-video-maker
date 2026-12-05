@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { AudioMetadata, LyricLine, RenderConfig, VideoPreset } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';import type { AudioMetadata, LyricLine, RenderConfig, VideoPreset } from '../types';
 import {
   computeWindowBarsFromAudioBuffer,
   getOrAnalyzeTrackAudio,
@@ -210,16 +209,58 @@ export const SpecialPresetPreview: React.FC<SpecialPresetPreviewProps> = ({
     }
   }, [isPlaying, currentTime, renderConfig.specialPresets?.common?.videoCover, coverVideoReadyTick, audioRef]);
 
-  // Preview resolution (keeps exact aspect ratio while staying lightweight for 60fps+)
+  // 预览分辨率：按容器实际显示尺寸 × devicePixelRatio 取，保证预览与导出一样清晰。
+  // 原实现把最长边硬限在 760px，再被 CSS 拉伸到屏幕尺寸（1080p 下放大 2.5 倍），
+  // 字看起来发虚 —— 那是预览欠采样，不是设计风格。导出走 drawCanvasFrame 不受影响。
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [hostBox, setHostBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const read = () => {
+      const r = el.getBoundingClientRect();
+      setHostBox((prev) =>
+        Math.abs(prev.w - r.width) < 1 && Math.abs(prev.h - r.height) < 1
+          ? prev
+          : { w: r.width, h: r.height }
+      );
+    };
+    read();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(read);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, []);
+
   const { pw, ph } = useMemo(() => {
-    const maxEdge = isFullscreen ? 1080 : 760;
-    const scale = Math.min(1, maxEdge / Math.max(1, canvasWidth, canvasHeight));
-    let w = Math.max(2, Math.round(canvasWidth * scale));
-    let h = Math.max(2, Math.round(canvasHeight * scale));
+    const dpr = Math.min(
+      2,
+      typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1
+    );
+    // 容器内按 object-contain 能放下的最大尺寸（保持画面宽高比）
+    const boxW = Math.max(2, hostBox.w);
+    const boxH = Math.max(2, hostBox.h);
+    const fit = Math.min(boxW / Math.max(1, canvasWidth), boxH / Math.max(1, canvasHeight));
+    // fit<=0 表示容器尚未测量，回落到画布原始尺寸（不放大）
+    const displayScale = fit > 0 && Number.isFinite(fit) ? fit : 1;
+    let w = Math.max(2, Math.round(canvasWidth * displayScale * dpr));
+    let h = Math.max(2, Math.round(canvasHeight * displayScale * dpr));
+    // 兜底上限：防止超宽屏把像素数推爆（4K 及多屏拼接）
+    const MAX_EDGE = 4096;
+    const longest = Math.max(w, h);
+    if (longest > MAX_EDGE) {
+      const k = MAX_EDGE / longest;
+      w = Math.round(w * k);
+      h = Math.round(h * k);
+    }
     if (w % 2 !== 0) w -= 1;
     if (h % 2 !== 0) h -= 1;
     return { pw: w, ph: h };
-  }, [canvasWidth, canvasHeight, isFullscreen]);
+  }, [canvasWidth, canvasHeight, hostBox.w, hostBox.h]);
 
   // Latest state ref for 60fps animation loop without restarting rAF on every currentTime tick
   const latestRef = useRef({
@@ -366,6 +407,7 @@ export const SpecialPresetPreview: React.FC<SpecialPresetPreviewProps> = ({
 
   return (
     <div
+      ref={wrapRef}
       className={`w-full h-full flex items-center justify-center overflow-hidden ${
         useAppBg ? 'bg-transparent' : 'bg-black/80'
       }`}
