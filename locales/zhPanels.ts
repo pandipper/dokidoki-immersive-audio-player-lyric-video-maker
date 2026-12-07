@@ -653,6 +653,12 @@ export const zhPanels: Record<string, string> = {
     'Used by word-by-word sweeping and active line highlighting.':
         '用于逐词扫过与当前行高亮。',
     'Follow theme': '跟随主题',
+    // 底部预设下拉菜单（PlayerDropdown）
+    'Special Presets': '特殊预设',
+    'Standard Presets': '标准预设',
+    'Classic Card': '经典卡片',
+    'Full Lyrics': '全屏歌词',
+    'Bubble Game': '泡泡游戏',
     // 段落标签 / 背景和声
     'Song Part Tag': '段落标签',
     'Background vocals (x-bg)': '背景和声（x-bg）',

@@ -109,12 +109,22 @@ function PlayerDropdown<T extends string>({
   const menuRef = useRef<HTMLDivElement>(null);
   const [hoveredValue, setHoveredValue] = useState<T | null>(null);
 
+  // 下拉菜单的文案在模块级定义（语言尚未确定），所以在这里按当前语言翻译。
+  // 词条查不到时 translate 会原样返回英文，不会出现空白。
+  // 部分条目带「✦ 」装饰前缀，翻译前要剥掉，否则查不到词条。
+  const lang = loadLang();
+  const trLabel = (s: string) => {
+    const m = /^(\s*[✦★·]\s*)(.+)$/.exec(s);
+    if (m) return m[1] + translate(m[2], lang);
+    return translate(s, lang);
+  };
+
   const flatOptions = useMemo(() => groups.flatMap(g => g.options), [groups]);
 
   const currentLabel = useMemo(() => {
     const found = flatOptions.find(o => o.value === value);
-    return found ? found.label : value;
-  }, [flatOptions, value]);
+    return found ? trLabel(found.label) : value;
+  }, [flatOptions, value, lang]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -213,7 +223,7 @@ function PlayerDropdown<T extends string>({
             <div key={group.label ?? gIdx} className="px-1.5 py-1.5">
               {group.label && (
                 <div className={`text-[10px] font-bold uppercase mb-1 px-2 ${group.labelClassName || 'text-zinc-500'}`}>
-                  {group.label}
+                  {trLabel(group.label)}
                 </div>
               )}
               <div className="grid grid-cols-1 gap-0.5">
@@ -242,7 +252,7 @@ function PlayerDropdown<T extends string>({
                             : (opt.itemClassName || 'text-zinc-300')
                       } ${opt.value === 'custom' ? 'font-bold' : ''}`}
                     >
-                      {opt.label}
+                      {trLabel(opt.label)}
                     </button>
                   );
                 })}
