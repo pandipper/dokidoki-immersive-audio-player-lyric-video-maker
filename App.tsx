@@ -4106,10 +4106,10 @@ function App() {
 
             <div className={`flex gap-2 flex-wrap ${isMinimalMode ? 'hidden' : ''}`}>
               <a
-                href="https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker"
+                href="https://github.com/pandipper/dokidoki-immersive-audio-player-lyric-video-maker"
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Immersive Audio Player & Lyric Video Maker | GitHub"
+                title="dokidoki 字幕播放器 | GitHub"
                 className="px-3 py-2 rounded-full transition-colors bg-black/30 text-zinc-300 hover:bg-white/10 text-xs font-bold flex items-center"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="#eee" className="bi bi-github"
@@ -4117,24 +4117,6 @@ function App() {
                   <path
                     d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8" />
                 </svg>
-              </a>
-              <a
-                href="https://dotslashgabut.github.io/lyricseditor/"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Premium Lyrics Editor - LRC, SRT, VTT, TTML & Subtitle Sync Tool"
-                className="px-3 py-2 rounded-full transition-colors bg-black/30 text-zinc-300 hover:bg-white/10 text-xs font-bold flex items-center"
-              >
-                LyricsEditor
-              </a>
-              <a
-                href="https://dotslashgabut.github.io/clipmaker/"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="ClipMaker - Turn a song into a shareable video clip."
-                className="px-3 py-2 rounded-full transition-colors bg-black/30 text-zinc-300 hover:bg-white/10 text-xs font-bold flex items-center"
-              >
-                ClipMaker
               </a>
               <button
                 onClick={() => setBypassAutoHide(!bypassAutoHide)}
@@ -5329,14 +5311,14 @@ function App() {
                       setVideoWindowVisible(nextVisible);
                       setVideoWindowPinned(nextVisible && isSpecialPreset(preset));
                     }}
-                    className={`px-2.5 py-2 rounded-lg hover:bg-white/10 transition-colors flex items-center gap-1.5 ${(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? 'text-amber-400' : 'text-zinc-300 hover:text-white ring-1 ring-amber-400/40 bg-amber-400/5'}`}
-                    title={(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? tr('Hide floating video window (W)') : tr('Show floating video window (W)')}
+                    className={`p-2 rounded-lg hover:bg-white/10 transition-colors flex items-center justify-center ${(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? 'text-amber-400' : 'text-zinc-300 hover:text-white ring-1 ring-amber-400/40 bg-amber-400/5'}`}
+                    title={(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned))
+                      ? tr('视频小窗 (W)')
+                      : tr('恢复视频小窗 (W)')}
+                    aria-label={(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? tr('视频小窗') : tr('恢复视频小窗')}
                     disabled={isRendering}
                   >
                     {(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? <Video size={18} /> : <EyeOff size={18} />}
-                    <span className="text-[11px] font-medium whitespace-nowrap">
-                      {(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? tr('Video Window') : tr('Restore Video Window')}
-                    </span>
                   </button>
                   <div className="flex items-center gap-1">
                       <label className={`p-2 rounded-lg hover:bg-white/10 cursor-pointer transition-colors ${lyrics.length > 0 ? 'text-amber-400' : 'text-zinc-400 hover:text-white'}`} title={tr('Load Lyrics (.lrc, .elrc, .srt, .vtt, .ttml, .applejson, .lyricsfile, .srv1-3, .ass, .sub, .smi, .txt) (2)')}>
@@ -5367,10 +5349,18 @@ function App() {
                       <button
                         onClick={() => nudgeLyricOffset(0.1)}
                         className="text-zinc-400 hover:text-white flex items-center justify-center h-4 w-6 hover:bg-white/10 rounded transition-colors"
-                        title={tr('Increase Lyric Offset (+0.1s)')}
+                        title={tr('Increase Lyric Offset (+0.1s): subtitles appear later')}
                         disabled={isRendering}
                       >
                         <ChevronUp size={13} />
+                      </button>
+                      <button
+                        onClick={() => nudgeLyricOffset(-0.1)}
+                        className="text-zinc-400 hover:text-white flex items-center justify-center h-4 w-6 hover:bg-white/10 rounded transition-colors"
+                        title={tr('Decrease Lyric Offset (-0.1s): subtitles appear earlier')}
+                        disabled={isRendering}
+                      >
+                        <ChevronDown size={13} />
                       </button>
                     </div>
                   </div>

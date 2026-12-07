@@ -77,6 +77,8 @@ export const zh: Record<string, string> = {
     'This uses frame-by-frame capture for higher quality. Rendering may take several minutes.':
         '此引擎逐帧渲染，画质最高，但可能需要数分钟。',
     'Start FFmpeg Rendering?': '开始 FFmpeg 导出？',
+    'Increase Lyric Offset (+0.1s): subtitles appear later': '字幕延后 0.1 秒',
+    'Decrease Lyric Offset (-0.1s): subtitles appear earlier': '字幕提前 0.1 秒',
     'LRC, SRT, VTT, TTML...': 'LRC、SRT、VTT、TTML…',
     'Custom Font': '自定义字体',
     'TTF, OTF, WOFF, WOFF2...': 'TTF、OTF、WOFF、WOFF2…',
