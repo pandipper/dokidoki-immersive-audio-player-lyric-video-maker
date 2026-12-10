@@ -305,6 +305,8 @@ export const SpecialPresetPreview: React.FC<SpecialPresetPreviewProps> = ({
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const t = tOverride !== undefined ? tOverride : (audioRef.current?.currentTime ?? snap.currentTime);
     const effDuration =

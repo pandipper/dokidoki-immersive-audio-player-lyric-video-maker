@@ -152,6 +152,8 @@ export const zh: Record<string, string> = {
     'Cycle Text Case': '循环切换大小写',
     'Cycle Lyric Mode': '循环切换字幕模式',
     'Mouse & Touch': '鼠标与触屏',
+    'Preview Seekbar Time': '预览进度条时间',
+    'Hover / Touch Seekbar': '悬停 / 触摸进度条',
     'Toggle Minimal Mode': '切换极简模式',
     'Double Click / Tap': '双击 / 点按',
     'Seek to Lyric': '跳到对应字幕',

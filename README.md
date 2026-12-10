@@ -4,7 +4,7 @@
 
 在线版：https://dokidoki-6mc.pages.dev/
 
-基于 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker)，已同步到上游 v2.4.0。
+基于 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker)，已同步到上游 v2.4.2（挑拣合并，未整包 merge）。
 
 ![主界面](docs/A0-空状态-中文界面.png)
 

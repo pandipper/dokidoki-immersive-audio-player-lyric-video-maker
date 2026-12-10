@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { X, Video, Settings, ImageIcon, Type, Layout, Palette, Music, FileText, Check, ListMusic, Bold, Italic, Underline, Strikethrough, AlignVerticalJustifyCenter, AlignVerticalJustifyStart, AlignVerticalJustifyEnd, Upload, Trash2, ChevronDown, Maximize, RotateCcw, Download, Sparkles, Activity, Shuffle, Sliders } from './Icons';
 import { RenderConfig, VideoPreset, RenderEngine, FFmpegCodec } from '../types';
 import { fontGroups, loadSingleGoogleFont, ensureFontLoaded } from '../utils/fonts';
-import { PRESET_DEFINITIONS, videoPresetGroups } from '../utils/presets';
+import { PRESET_DEFINITIONS, videoPresetGroups, getPresetLeaveReset } from '../utils/presets';
 import { useUI } from '../contexts/UIContext';
 import {
     formatFlexibleTimecode,
@@ -662,15 +662,18 @@ export const lyricDisplayGroups = [
             { label: "Show All (Default)", value: "all" },
             { label: "Prev & Next (Centered)", value: "previous-next" },
             { label: "Current & Next", value: "next-only" },
-            { label: "Current Line Only", value: "active-only" }
+            { label: "Current Line Only", value: "active-only" },
+            { label: "Current Word Only", value: "word-only" }
         ]
     },
     {
         label: "Unsynchronized / Static",
         options: [
             { label: "Static Full Text", value: "static-all" },
+            { label: "Static Full Text (2 Columns)", value: "static-all-2col" },
             { label: "Compact ( / line, // verse )", value: "static-compact" },
             { label: "Compact ( , line, . verse + newline )", value: "static-compact-comma" },
+            { label: "Compact ( . line, . verse + newline )", value: "static-compact-dot" },
             { label: "Compact ( no symbol, . verse + newline )", value: "static-compact-clean" }
         ]
     }
@@ -1282,20 +1285,20 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
 
         // Logic to sync dependencies
         if (key === 'highlightEffect') {
-            const effect = value as string;
-            const derived = deriveHighlightColors(effect);
+            // 切换效果时保留用户的自定义颜色（以及那个开关）。
+            // 只有自定义颜色关着的时候，才把颜色同步成该效果的默认色。
+            if (!config.useCustomHighlightColors) {
+                const effect = value as string;
+                const derived = deriveHighlightColors(effect);
 
-            // Automatically disable custom colors when switching effects
-            // so the new effect's default colors (or derived ones) are visible
-            newConfig.useCustomHighlightColors = false;
-
-            if (derived) {
-                newConfig.highlightColor = derived.color;
-                newConfig.highlightBackground = derived.bg;
-            } else {
-                // Return to default orange if the effect doesn't enforce a color
-                newConfig.highlightColor = '#fb923c';
-                newConfig.highlightBackground = '#fb923c';
+                if (derived) {
+                    newConfig.highlightColor = derived.color;
+                    newConfig.highlightBackground = derived.bg;
+                } else {
+                    // Return to default orange if the effect doesn't enforce a color
+                    newConfig.highlightColor = '#fb923c';
+                    newConfig.highlightBackground = '#fb923c';
+                }
             }
         } else if (key === 'useCustomHighlightColors' && value === false) {
             // When turning off custom colors, revert to the effect's default colors
@@ -1375,8 +1378,14 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                 transitionEffect: 'none',
             };
 
-            setConfig({ ...config, ...visualReset, ...presetConfig });
+            setConfig({ ...config, ...visualReset, ...getPresetLeaveReset(preset, newPreset), ...presetConfig });
             // Note: No toast here to avoid notification spam during "Live Preview" (hover)
+        } else {
+            // 'none' / 'just_video' 不在 PRESET_DEFINITIONS 里，但离开 subtitle 时同样要复位
+            const leaveReset = getPresetLeaveReset(preset, newPreset);
+            if (Object.keys(leaveReset).length > 0) {
+                setConfig({ ...config, ...leaveReset });
+            }
         }
     };
 
@@ -1700,7 +1709,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
         const timestamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
         const fix = (v: unknown, digits = 6) =>
-            typeof v === 'number' ? Number(v.toFixed(digits)) : v;
+            typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(digits)) : v;
 
         // ── Resolve real font name + source type for each slot ───────────────
         // fontFamily / channelInfoFontFamily / infoFontFamily store a CSS
@@ -1831,6 +1840,10 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
         if (exportData.backgroundSource !== 'image') delete exportData.backgroundImage;
         if (exportData.backgroundSource !== 'video') delete exportData.backgroundVideo;
         if (!exportData.showChannelInfo) delete exportData.channelInfoImage;
+        // 未启用悬浮批注、或纯文字布局时，媒体是几百 KB 的 base64，导出里没必要带
+        if (!exportData.showFloatingNotes || exportData.floatingNotesLayout === 'text-only') {
+            delete exportData.floatingNotesMedia;
+        }
         DEPRECATED_RANDOMIZE_KEYS.forEach((key) => {
             delete exportData[key];
         });
@@ -2038,11 +2051,40 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                     if (newConfig.floatingNotesLayout && !['text-only', 'media-only', 'media-left-text', 'media-right-text', 'media-top-text', 'media-bottom-text'].includes(newConfig.floatingNotesLayout)) {
                         newConfig.floatingNotesLayout = 'text-only';
                     }
+                    if (newConfig.floatingNotesMediaType && !['image', 'video'].includes(newConfig.floatingNotesMediaType)) {
+                        newConfig.floatingNotesMediaType = 'image';
+                    }
                     if (newConfig.floatingNotesShape && !['none', 'sharp', 'rounded'].includes(newConfig.floatingNotesShape)) {
                         newConfig.floatingNotesShape = 'rounded';
                     }
                     if (newConfig.floatingNotesTextAlign && !['left', 'center', 'right'].includes(newConfig.floatingNotesTextAlign)) {
                         newConfig.floatingNotesTextAlign = 'left';
+                    }
+                    if (newConfig.floatingNotesFontWeight && !['normal', 'bold'].includes(newConfig.floatingNotesFontWeight)) {
+                        newConfig.floatingNotesFontWeight = 'normal';
+                    }
+                    if (newConfig.floatingNotesFontStyle && !['normal', 'italic'].includes(newConfig.floatingNotesFontStyle)) {
+                        newConfig.floatingNotesFontStyle = 'normal';
+                    }
+                    if (newConfig.floatingNotesOpacity !== undefined) {
+                        newConfig.floatingNotesOpacity = Number.isFinite(Number(newConfig.floatingNotesOpacity))
+                            ? Math.min(1.0, Math.max(0.0, Number(newConfig.floatingNotesOpacity)))
+                            : 0.8;
+                    }
+                    if (newConfig.floatingNotesMarginScale !== undefined) {
+                        newConfig.floatingNotesMarginScale = Number.isFinite(Number(newConfig.floatingNotesMarginScale))
+                            ? Math.min(5.0, Math.max(0.0, Number(newConfig.floatingNotesMarginScale)))
+                            : 1.0;
+                    }
+                    if (newConfig.floatingNotesWidth !== undefined) {
+                        newConfig.floatingNotesWidth = Number.isFinite(Number(newConfig.floatingNotesWidth))
+                            ? Math.min(800, Math.max(100, Math.round(Number(newConfig.floatingNotesWidth))))
+                            : 300;
+                    }
+                    if (newConfig.floatingNotesHeight !== undefined) {
+                        newConfig.floatingNotesHeight = Number.isFinite(Number(newConfig.floatingNotesHeight))
+                            ? Math.min(600, Math.max(50, Math.round(Number(newConfig.floatingNotesHeight))))
+                            : 150;
                     }
                     if (newConfig.floatingNotesMediaSizeScale !== undefined) {
                         newConfig.floatingNotesMediaSizeScale = Math.min(0.9, Math.max(0.1, Number(newConfig.floatingNotesMediaSizeScale) || 0.4));
@@ -2051,7 +2093,7 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                         newConfig.floatingNotesFontSizeScale = Math.min(3.0, Math.max(0.5, Number(newConfig.floatingNotesFontSizeScale) || 1.0));
                     }
                     if (newConfig.floatingNotesOutlineSize !== undefined) {
-                        newConfig.floatingNotesOutlineSize = Math.max(0, Number(newConfig.floatingNotesOutlineSize) || 0);
+                        newConfig.floatingNotesOutlineSize = Math.min(10, Math.max(0, Number(newConfig.floatingNotesOutlineSize) || 0));
                     }
                     const validFloatingNotesVisibility = ['all', 'follow-lyrics', 'from-start', 'from-end', 'from-start-and-end', 'specific'];
                     if (newConfig.floatingNotesVisibilityMode && !validFloatingNotesVisibility.includes(newConfig.floatingNotesVisibilityMode)) {
@@ -2095,14 +2137,31 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
 
                     setConfig(newConfig);
 
-                    // Update Output Settings if present
-                    if (importedResolution) setResolution(importedResolution as any);
-                    if (importedAspectRatio) setAspectRatio(importedAspectRatio as any);
-                    if (importedRenderCodec) setRenderCodec(importedRenderCodec as string);
-                    if (importedRenderFps) setRenderFps(Number(importedRenderFps));
-                    if (importedRenderQuality) setRenderQuality(importedRenderQuality as any);
-                    if (importedRenderEngine) setRenderEngine(importedRenderEngine as any);
-                    if (importedFfmpegCodec) setFfmpegCodec(importedFfmpegCodec as any);
+                    // Update Output Settings if present and valid
+                    // 手改过的 JSON 可能塞进任意字符串，这里逐项白名单校验，
+                    // 否则 setRenderEngine('xx' as any) 会把导出引擎设成非法值。
+                    if (importedResolution && ['720p', '1080p'].includes(importedResolution)) {
+                        setResolution(importedResolution as '720p' | '1080p');
+                    }
+                    const validAspectRatios = ['16:9', '9:16', '3:4', '1:1', '1:2', '2:1', '2:3', '3:2', '20:9', '21:9', '4:5', '4:3'];
+                    if (importedAspectRatio && validAspectRatios.includes(importedAspectRatio)) {
+                        setAspectRatio(importedAspectRatio as any);
+                    }
+                    if (typeof importedRenderCodec === 'string' && importedRenderCodec.trim()) {
+                        setRenderCodec(importedRenderCodec);
+                    }
+                    if (importedRenderFps && [24, 30, 60].includes(Number(importedRenderFps))) {
+                        setRenderFps(Number(importedRenderFps));
+                    }
+                    if (importedRenderQuality && ['low', 'med', 'high'].includes(importedRenderQuality)) {
+                        setRenderQuality(importedRenderQuality as 'low' | 'med' | 'high');
+                    }
+                    if (importedRenderEngine && ['mediarecorder', 'webcodecs', 'ffmpeg'].includes(importedRenderEngine)) {
+                        setRenderEngine(importedRenderEngine as RenderEngine);
+                    }
+                    if (importedFfmpegCodec && ['h264', 'h265'].includes(importedFfmpegCodec)) {
+                        setFfmpegCodec(importedFfmpegCodec as FFmpegCodec);
+                    }
 
                     // Set Preset State (without overwriting config again)
                     const legacyPresets = ['custom', 'none', 'one_line', 'one_line_up'];

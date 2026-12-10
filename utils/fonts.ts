@@ -233,3 +233,38 @@ export const loadSingleGoogleFont = (fontName: string) => {
     link.href = `https://fonts.googleapis.com/css2?${param}&display=swap`;
     document.head.appendChild(link);
 };
+
+/**
+ * 导出前把要用到的字体加载好。
+ *
+ * Canvas 2D 的 `ctx.font` 不会等字体就绪：字体还没到时浏览器直接用 fallback 画，
+ * 而且不会自己重画。所以 FFmpeg / WebCodecs 导出的第一帧常常是错字体，
+ * 后面的帧才正常。这里在开渲前显式 `document.fonts.load()` 一次。
+ *
+ * `families` 传 CSS font-family 值或裸字体名都行，只取第一个族名；
+ * 系统字体（`ui-*` / `sans-serif` 等）跳过，不用等。
+ */
+export const preloadFontsForRender = async (
+    families: Array<string | null | undefined>,
+    sample = 'AaBbCc0123中文字幕',
+    timeoutMs = 6000
+) => {
+    if (typeof document === 'undefined' || !document.fonts?.load) return;
+
+    const unique = new Set<string>();
+    for (const value of families) {
+        if (!value) continue;
+        for (const part of value.split(',')) {
+            const family = part.trim().replace(/['"]/g, '');
+            if (!family || isSystemFont(family)) continue;
+            unique.add(family);
+        }
+    }
+    if (unique.size === 0) return;
+
+    const work = Promise.allSettled(
+        Array.from(unique).map((family) => document.fonts.load(`400 16px "${family}"`, sample))
+    );
+    // 字体服务器抽风时不要让导出卡住
+    await Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))]);
+};
