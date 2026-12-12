@@ -1,14 +1,30 @@
-# dokidoki 字幕播放器
+<div align="center">
 
-给音频播客、以及没有背景音乐的视频配字幕用的本地播放器。字幕占主画面，视频缩在左侧小窗里。
+<img src="docs/readme-assets/logo.svg" alt="dokidoki 字幕播放器 logo" width="200" />
 
-在线版：https://dokidoki-6mc.pages.dev/
+<h1>dokidoki 字幕播放器</h1>
 
-基于 [dotslashgabut/immersive-audio-player-lyric-video-maker](https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker)，已同步到上游 v2.4.2（挑拣合并，未整包 merge）。
+<p>给音频播客、以及没有背景音乐的视频配字幕用的本地播放器。字幕占主画面，视频缩在左侧小窗里。</p>
 
-![主界面](docs/A0-空状态-中文界面.png)
+<p>在线版：<a href="https://dokidoki-6mc.pages.dev/">https://dokidoki-6mc.pages.dev/</a></p>
 
----
+<p>基于 <a href="https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker">dotslashgabut/immersive-audio-player-lyric-video-maker</a>，已同步到上游 v2.4.2（挑拣合并，未整包 merge）。</p>
+
+<br/>
+<img src="https://img.shields.io/badge/%E4%B8%8A%E6%B8%B8-v2.4.2-78350f?style=flat-square" alt="上游 v2.4.2" />
+<img src="https://img.shields.io/badge/%E5%AD%97%E5%B9%95%E6%A0%BC%E5%BC%8F-26-f97316?style=flat-square" alt="26 种字幕格式" />
+<img src="https://img.shields.io/badge/%E9%9F%B3%E8%A7%86%E9%A2%91%E5%AE%B9%E5%99%A8-30-fb923c?style=flat-square" alt="30 种音视频容器" />
+<img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20EN-fbbf24?style=flat-square" alt="中文 / EN 界面" />
+
+<img src="docs/readme-assets/divider.svg" alt="" width="100%" />
+
+</div>
+
+<p align="center">
+<img src="docs/A0-%E7%A9%BA%E7%8A%B6%E6%80%81-%E4%B8%AD%E6%96%87%E7%95%8C%E9%9D%A2.png" alt="主界面" width="960" />
+</p>
+
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 相对上游的改动
 
@@ -24,13 +40,20 @@
 
 另外修了几处上游遗留问题：设置面板不跟随语言切换；视频会被自动设成主背景；两个底部 tooltip 标错了按键（「播放列表 (L)」实际是 `P`，「快捷键 (Y)」实际是 `K`）。
 
+<table align="center">
+<tr>
+<td align="center" valign="top"><img src="docs/C1-%E8%A7%86%E9%A2%91%E5%8F%AA%E5%9C%A8%E5%B0%8F%E7%AA%97-%E8%83%8C%E6%99%AF%E4%B8%8D%E5%8F%98.png" alt="视频只在小窗，背景不变" width="100%" /><br/><sub>视频只在小窗</sub></td>
+<td align="center" valign="top"><img src="docs/A2-%E6%B8%B2%E6%9F%93%E8%AE%BE%E7%BD%AE%E9%9D%A2%E6%9D%BF-%E4%B8%AD%E6%96%87.png" alt="渲染设置面板" width="100%" /><br/><sub>渲染设置面板</sub></td>
+</tr>
+</table>
+
 ### 与上游的取舍
 
 - 移除了频谱吸附对齐（`utils/onsetDetect.ts`）。这套算法针对人声起音做匹配，实际使用中校正效果有限，不如手动微调直接。
 - 移除了 Render Time Range (A-B) 的界面入口。底层实现保留但不可达（`renderRangeEnabled` 恒为 `false`），因为删除需要改动五个渲染器。
 - 选中特殊预设时，悬浮小窗默认让位给预设画面。按 `W` 或点底部按钮仍可唤出。
 
----
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 字幕列表的滚动跟随
 
@@ -38,9 +61,11 @@
 
 换曲或重新载入字幕后，跟随自动恢复。
 
-![手动滚动后出现的定位按钮](docs/H1-手动滚动后定位按钮.png)
+<p align="center">
+<img src="docs/H1-%E6%89%8B%E5%8A%A8%E6%BB%9A%E5%8A%A8%E5%90%8E%E5%AE%9A%E4%BD%8D%E6%8C%89%E9%92%AE.png" alt="手动滚动后出现的定位按钮" width="820" />
+</p>
 
----
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 快捷键
 
@@ -76,7 +101,7 @@
 
 鼠标：双击画面切换极简模式；点字幕行跳到该时间；点当前高亮行复制文字。
 
----
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 支持的文件
 
@@ -101,7 +126,7 @@
 
 拖入时可以把「媒体 + 字幕」一起拖进来，文件名不同也能配对。
 
----
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 已知限制
 
@@ -111,7 +136,7 @@
 - **部署到 Cloudflare Pages**：`public/ffmpeg/ffmpeg-core.wasm` 有 31.2 MB，超过单文件 25 MiB 上限。先运行 `offline/准备 Cloudflare 产物.py` 生成剔除该文件的 `dist-cf/` 再上传。FFmpeg 引擎会自动回落到 CDN，首次使用时联网一次。
 - 上游仓库未声明许可证，本 fork 同样不声明。
 
----
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 本地运行
 
@@ -139,7 +164,7 @@ npx wrangler pages deploy dist-cf --project-name=dokidoki
 
 该脚本会剔除超过 25 MiB 的 ffmpeg 核心文件，并检查其余文件是否合规。
 
----
+<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 目录
 
@@ -157,3 +182,11 @@ offline/                离线启动器与打包脚本
 docs/                   界面截图
 public/fonts/           内置字体（已转 woff2）
 ```
+
+<div align="center">
+
+<img src="docs/readme-assets/divider.svg" alt="" width="100%" />
+
+<sub>字幕是主角，视频是配角。</sub>
+
+</div>
