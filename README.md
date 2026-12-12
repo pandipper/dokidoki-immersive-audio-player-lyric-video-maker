@@ -1,22 +1,21 @@
 <div align="center">
 
-<img src="docs/readme-assets/logo.svg" alt="dokidoki 字幕播放器 logo" width="200" />
+<img src="docs/readme-assets/banner.svg" alt="dokidoki 字幕播放器" width="100%" />
 
-<h1>dokidoki 字幕播放器</h1>
+<br/>
 
-<p>给音频播客、以及没有背景音乐的视频配字幕用的本地播放器。字幕占主画面，视频缩在左侧小窗里。</p>
+<p><strong>给音频播客、以及没有背景音乐的视频配字幕用的本地播放器。字幕占主画面，视频缩在左侧小窗里。</strong></p>
 
 <p>在线版：<a href="https://dokidoki-6mc.pages.dev/">https://dokidoki-6mc.pages.dev/</a></p>
 
 <p>基于 <a href="https://github.com/dotslashgabut/immersive-audio-player-lyric-video-maker">dotslashgabut/immersive-audio-player-lyric-video-maker</a>，已同步到上游 v2.4.2（挑拣合并，未整包 merge）。</p>
 
-<br/>
+<p>
 <img src="https://img.shields.io/badge/%E4%B8%8A%E6%B8%B8-v2.4.2-78350f?style=flat-square" alt="上游 v2.4.2" />
 <img src="https://img.shields.io/badge/%E5%AD%97%E5%B9%95%E6%A0%BC%E5%BC%8F-26-f97316?style=flat-square" alt="26 种字幕格式" />
 <img src="https://img.shields.io/badge/%E9%9F%B3%E8%A7%86%E9%A2%91%E5%AE%B9%E5%99%A8-30-fb923c?style=flat-square" alt="30 种音视频容器" />
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20EN-fbbf24?style=flat-square" alt="中文 / EN 界面" />
-
-<img src="docs/readme-assets/divider.svg" alt="" width="100%" />
+</p>
 
 </div>
 
@@ -24,21 +23,19 @@
 <img src="docs/A0-%E7%A9%BA%E7%8A%B6%E6%80%81-%E4%B8%AD%E6%96%87%E7%95%8C%E9%9D%A2.png" alt="主界面" width="960" />
 </p>
 
-<div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
-
 ## 相对上游的改动
 
 | 项 | 说明 |
 | :--- | :--- |
-| 中文界面 | 主界面、三个设置面板、三套特殊预设的专属面板均已汉化。右上角切换中英文。字体名、编解码器名、格式缩写保留英文 |
-| 悬浮视频小窗 | 视频只在左侧小窗播放，主画面背景不受影响。`W` 键开关；关掉后底部「恢复视频小窗」按钮可找回。可拖动、可拖右下角缩放，位置和尺寸会记住 |
-| 内置中文字体 | 仓库内嵌 ChillRoundM 寒蝉圆体与 OPPOSans 粗体（WOFF2），断网可用。字体改为选中时才加载，启动不再预拉 Google Fonts |
+| 中文界面 | 主界面、三个设置面板、三套特殊预设的专属面板都已汉化。右上角切换中英文；字体名、编解码器名、格式缩写保留英文 |
+| 悬浮视频小窗 | 视频只在左侧小窗播放，主画面背景不受影响。`W` 键开关；关掉后底部「恢复视频小窗」按钮可找回。可拖动，也可拖右下角缩放，位置和尺寸会记住 |
+| 内置中文字体 | 仓库内嵌 ChillRoundM 寒蝉圆体与 OPPOSans 粗体（WOFF2），断网可用。字体在选中时才加载，启动不再预拉 Google Fonts |
 | 三套特殊预设 | 经典卡片、全屏歌词、泡泡游戏。默认字体从 Space Grotesk（需联网）换成内置的 ChillRoundM |
 | 拖放配对 | 媒体与字幕文件名不同也能自动配对。先拖字幕再拖音频，字幕不会被冲掉 |
 | 配色 | 近黑底配暖琥珀，去掉了上游的紫色 |
 | 离线 | 页面加载后不再请求外部地址 |
 
-另外修了几处上游遗留问题：设置面板不跟随语言切换；视频会被自动设成主背景；两个底部 tooltip 标错了按键（「播放列表 (L)」实际是 `P`，「快捷键 (Y)」实际是 `K`）。
+还修了几处上游遗留问题：设置面板不跟随语言切换；视频会被自动设成主背景；两个底部 tooltip 标错了按键（「播放列表 (L)」实际是 `P`，「快捷键 (Y)」实际是 `K`）。
 
 <table align="center">
 <tr>
@@ -49,15 +46,15 @@
 
 ### 与上游的取舍
 
-- 移除了频谱吸附对齐（`utils/onsetDetect.ts`）。这套算法针对人声起音做匹配，实际使用中校正效果有限，不如手动微调直接。
-- 移除了 Render Time Range (A-B) 的界面入口。底层实现保留但不可达（`renderRangeEnabled` 恒为 `false`），因为删除需要改动五个渲染器。
+- 移除了频谱吸附对齐（`utils/onsetDetect.ts`）。它按人声起音做匹配，实际校正效果有限，手动微调更直接。
+- 移除了 Render Time Range (A-B) 的界面入口。实现保留但不可达（`renderRangeEnabled` 恒为 `false`）；彻底删除要改五个渲染器。
 - 选中特殊预设时，悬浮小窗默认让位给预设画面。按 `W` 或点底部按钮仍可唤出。
 
 <div align="center"><img src="docs/readme-assets/divider.svg" alt="" width="100%" /></div>
 
 ## 字幕列表的滚动跟随
 
-播放时列表会把当前行滚到中间。手动滚动（滚轮、触摸、拖滚动条）后自动跟随暂停，方便往回翻；此时字幕区底部浮出「定位当前字幕行」，点一下回到正在播放的行并恢复跟随。
+播放时列表会把当前行滚到中间。手动滚动（滚轮、触摸、拖滚动条）后自动跟随暂停，方便往回翻；此时字幕区底部浮出「定位当前字幕行」，点一下回到正在播放的行，跟随恢复。
 
 换曲或重新载入字幕后，跟随自动恢复。
 

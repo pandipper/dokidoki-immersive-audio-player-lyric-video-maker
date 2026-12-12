@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="dokidoki 字幕播放器 banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f0b09"/>
+      <stop offset="1" stop-color="#251812"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f97316"/>
+      <stop offset="0.55" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#ffd79a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f97316" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <circle cx="260" cy="320" r="300" fill="url(#glow)"/>
+  <rect x="0" y="628" width="1280" height="12" fill="url(#accent)"/>
+
+  <g transform="translate(250 300) scale(1.55)">
+  <rect x="-94" y="-76" width="188" height="152" rx="28" fill="#0f0b09" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <rect x="-94" y="-76" width="188" height="152" rx="28" fill="none" stroke="url(#accent)" stroke-width="4" stroke-opacity="0.85"/>
+  <rect x="-70" y="-46" width="96" height="10" rx="5" fill="#ffd79a" fill-opacity="0.85"/>
+  <rect x="-70" y="-22" width="140" height="8" rx="4" fill="#ffffff" fill-opacity="0.34"/>
+  <rect x="-70" y="-4" width="118" height="8" rx="4" fill="#ffffff" fill-opacity="0.22"/>
+  <rect x="-70" y="14" width="132" height="8" rx="4" fill="#ffffff" fill-opacity="0.22"/>
+  <circle cx="-40" cy="50" r="18" fill="#f97316" fill-opacity="0.16" stroke="#f97316" stroke-width="3"/>
+  <path d="M-44 41 L-30 50 L-44 59 Z" fill="#fbbf24"/>
+  <rect x="-6" y="46" width="76" height="8" rx="4" fill="#ffffff" fill-opacity="0.26"/>
+</g>
+  <text x="430" y="332.6933333333333" font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" fill="#f7ede3" letter-spacing="-2">dokidoki <tspan fill="url(#accent)">字幕播放器</tspan></text>
+  <text x="432" y="399.35999999999996" font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="42.666666666666664" fill="#b9a394">字幕是主角，视频是配角</text>
+  
+</svg>

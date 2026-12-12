@@ -34,14 +34,7 @@
   <path d="M-44 41 L-30 50 L-44 59 Z" fill="#fbbf24"/>
   <rect x="-6" y="46" width="76" height="8" rx="4" fill="#ffffff" fill-opacity="0.26"/>
 </g>
-  <text x="370" y="140" font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" fill="#f7ede3" letter-spacing="-2">dokidoki <tspan fill="url(#accent)">字幕播放器</tspan></text>
-  <text x="372" y="190" font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="24" fill="#b9a394">字幕占主画面，视频缩在小窗里</text>
-  <g font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">
-  <rect x="370" y="222" width="88" height="32" rx="16" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.16"/>
-  <text x="414" y="243" text-anchor="middle" fill="#f2dcc9">本地运行</text>
-  <rect x="470" y="222" width="122.2" height="32" rx="16" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.16"/>
-  <text x="531.1" y="243" text-anchor="middle" fill="#f2dcc9">26 种字幕格式</text>
-  <rect x="604.2" y="222" width="102" height="32" rx="16" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.16"/>
-  <text x="655.2" y="243" text-anchor="middle" fill="#f2dcc9">可导出视频</text>
-</g>
+  <text x="370" y="159.64" font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" fill="#f7ede3" letter-spacing="-2">dokidoki <tspan fill="url(#accent)">字幕播放器</tspan></text>
+  <text x="372" y="209.64" font-family="Inter, -apple-system, Segoe UI, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, Helvetica, Arial, sans-serif" font-size="24" fill="#b9a394">字幕是主角，视频是配角</text>
+  
 </svg>
