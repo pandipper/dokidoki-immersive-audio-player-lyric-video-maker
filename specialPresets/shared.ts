@@ -729,8 +729,21 @@ export function wrapLyricWords(
   let currentRow: AdaptedSpecialWord[] = [];
   let currentWidth = 0;
 
+  const measure = (w: AdaptedSpecialWord) =>
+    fontKey ? lyricWordMetrics(ctx, w, fontKey)._cw! : ctx.measureText(w.text).width;
+
   for (const w of words) {
-    const wWidth = fontKey ? lyricWordMetrics(ctx, w, fontKey)._cw! : ctx.measureText(w.text).width;
+    // A '\n' token forces a row break. Bilingual cues rely on this to keep the
+    // translation on its own line instead of running on after the sung line.
+    if (w.text === '\n') {
+      if (currentRow.length > 0) {
+        rows.push({ words: currentRow, width: currentWidth });
+        currentRow = [];
+        currentWidth = 0;
+      }
+      continue;
+    }
+    const wWidth = measure(w);
     if (currentRow.length > 0 && currentWidth + wWidth > maxWidth) {
       rows.push({ words: currentRow, width: currentWidth });
       currentRow = [w];
@@ -743,7 +756,50 @@ export function wrapLyricWords(
   if (currentRow.length > 0) {
     rows.push({ words: currentRow, width: currentWidth });
   }
-  return rows;
+
+  // A single token wider than the column (a long CJK run with no spaces, or one
+  // unbroken word) would overflow instead of wrapping. Split it by character so
+  // CJK lines break at the column edge the way they do in the browser.
+  const split: Array<{ words: AdaptedSpecialWord[]; width: number }> = [];
+  for (const row of rows) {
+    if (row.words.length !== 1 || row.width <= maxWidth) {
+      split.push(row);
+      continue;
+    }
+    const only = row.words[0];
+    const chars = Array.from(only.text);
+    if (chars.length <= 1) {
+      split.push(row);
+      continue;
+    }
+    const dur = Math.max(0.05, only.end - only.start);
+    const total = chars.length;
+    let bucket: AdaptedSpecialWord[] = [];
+    let bucketW = 0;
+    let consumed = 0;
+    for (let ci = 0; ci < chars.length; ci++) {
+      const ch = chars[ci];
+      const chW = measure({ text: ch, start: only.start, end: only.end });
+      if (bucket.length > 0 && bucketW + chW > maxWidth) {
+        split.push({ words: bucket, width: bucketW });
+        bucket = [];
+        bucketW = 0;
+      }
+      // Inherit the parent timing window, apportioned by character index, so
+      // karaoke sweeps still track the original token.
+      bucket.push({
+        text: ch,
+        start: only.start + (dur * consumed) / total,
+        end: only.start + (dur * (consumed + 1)) / total,
+      });
+      bucketW += chW;
+      consumed++;
+    }
+    if (bucket.length > 0) {
+      split.push({ words: bucket, width: bucketW });
+    }
+  }
+  return split;
 }
 
 function applyTextCasing(text: string, casing: RenderConfig['textCase'] | undefined, isFirst: boolean): string {
@@ -793,7 +849,36 @@ function buildWordsForLine(
     });
   }
 
-  // Line-only lyrics: split into tokens (or CJK characters when there are no spaces) and interpolate timings
+  // Line-only lyrics: split into tokens (or CJK characters when there are no spaces) and interpolate timings.
+  // Bilingual subtitles arrive as "line one\nline two" in a single cue. Only the
+  // first line is the sung language; the rest is a translation. Timings are
+  // interpolated across the first line alone, and the translation lines are left
+  // un-timed (start === end) so the karaoke sweep never touches them.
+  const rawNewline = line.text.indexOf('\n');
+  if (rawNewline > 0) {
+    const primaryRaw = line.text.slice(0, rawNewline).trim();
+    const restRaw = line.text.slice(rawNewline + 1).trim();
+    if (primaryRaw && restRaw) {
+      const primaryWords = buildWordsForLine(
+        { ...line, text: primaryRaw, words: undefined },
+        lineStart,
+        lineEnd,
+        casing
+      );
+      if (primaryWords.length > 0) {
+        // Keep the translation on its own row: '\n' is a row-break marker inside
+        // wrapLyricWords. The translation characters carry no timing, so the
+        // karaoke sweep stops at the end of the sung line.
+        const tailWords: AdaptedSpecialWord[] = [
+          { text: '\n', start: lineEnd, end: lineEnd },
+        ];
+        Array.from(applyTextCasing(restRaw.replace(/\s*\n\s*/g, ' ').trim(), casing, true))
+          .forEach(ch => tailWords.push({ text: ch, start: lineEnd, end: lineEnd }));
+        return [...primaryWords, ...tailWords];
+      }
+    }
+  }
+
   const cleanLine = applyTextCasing(line.text.replace(/\s+/g, ' ').trim(), casing, true);
   if (!cleanLine) return [];
 

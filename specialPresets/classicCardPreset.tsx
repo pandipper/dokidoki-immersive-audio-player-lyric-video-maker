@@ -298,9 +298,11 @@ function drawClassicLyricsBlock(
             ctx.fillText(w.text, curX, rowY);
             ctx.restore();
           } else if (!wordHl) {
+            // 整行高亮：当前行用与逐词扫过一致的高亮色（跟随主题或自定义），
+            // 不再用主题正文色，避免与普通歌词行混淆。
             ctx.save();
             ctx.globalAlpha = edgeAlpha;
-            ctx.fillStyle = theme.titleColor;
+            ctx.fillStyle = accent;
             ctx.fillText(w.text, curX, rowY);
             ctx.restore();
           } else {
@@ -639,7 +641,9 @@ function renderClassicCardFrame(rc: SpecialPresetRenderContext) {
   ctx.textBaseline = 'alphabetic';
 
   if (renderConfig.showTitle ?? true) {
-    ctx.fillStyle = theme.titleColor;
+    // 标题用与卡拉OK / 逐词高亮同一套颜色（跟随主题或自定义高亮色），
+    // 与正文区分开，避免看起来像正文。
+    ctx.fillStyle = accent;
     ctx.font = `700 ${base * 0.052 * textScale}px ${displayFont}`;
     drawEllipsisText(ctx, metadata.title || 'Untitled', textAnchorX, titleY0, colW);
   }
