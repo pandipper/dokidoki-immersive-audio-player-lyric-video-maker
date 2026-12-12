@@ -343,7 +343,8 @@ function drawClassicLyricsBlock(
                 ctx.clip();
               }
               ctx.globalAlpha = edgeAlpha;
-              ctx.fillStyle = isSinging ? accent : theme.titleColor;
+              // 已唱过的词保持高亮色，正在唱的按扫描进度填充，避免唱完后褪回正文色。
+              ctx.fillStyle = accent;
               if (isSinging) {
                 ctx.shadowColor = hexToRgba(accent, 0.36);
                 ctx.shadowBlur = item.fSize * 0.18;
