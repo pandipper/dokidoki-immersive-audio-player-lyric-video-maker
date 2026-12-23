@@ -597,6 +597,7 @@ export const zhPanels: Record<string, string> = {
     'Classic Card ✨': '经典卡片 ✨',
     'Full Lyrics ✨': '全屏歌词 ✨',
     'Bubble Game ✨': '泡泡游戏 ✨',
+    'Video Fullscreen ✨': '视频全屏 ✨',
     // Classic Card
     'Classic Card Cover': '经典卡片封面',
     'Classic Card Lyrics': '经典卡片歌词',
@@ -619,6 +620,15 @@ export const zhPanels: Record<string, string> = {
     'Classic Card Settings': '经典卡片设置',
     'Full Lyrics Settings': '全屏歌词设置',
     'Bubble Game Settings': '泡泡游戏设置',
+    'Video Fullscreen Settings': '视频全屏设置',
+    'Video fills the whole screen; the floating window becomes a subtitle box.':
+        '视频铺满整个画面；悬浮小窗改为字幕框。',
+    'The subtitle box shows when lyrics are loaded. Drag its edges to resize; the default is 9:16 and the layout is remembered automatically.':
+        '载入字幕后显示字幕框。拖动边缘可调整大小；默认 9:16，位置和尺寸会自动记住。',
+    'Export renders the fullscreen video only, without the subtitle box.':
+        '导出时只渲染全屏视频，不包含字幕框。',
+    'No video track loaded: the cover image is shown instead.':
+        '未载入视频轨道：改为显示封面图。',
     'Album card + reactive waveform + optional compact lyrics': '专辑卡片 + 动态波形 + 可选紧凑歌词',
     'Boxed Card': '盒装卡片',
     'Full Width / Height': '满宽 / 满高',
@@ -662,6 +672,15 @@ export const zhPanels: Record<string, string> = {
     'Classic Card': '经典卡片',
     'Full Lyrics': '全屏歌词',
     'Bubble Game': '泡泡游戏',
+    'Video Fullscreen': '视频全屏',
+    // 视频全屏：字幕框
+    'No lyrics to show': '没有字幕可显示',
+    'Subtitle box: shown': '字幕框：已显示',
+    'Subtitle box: hidden': '字幕框：已隐藏',
+    'Drag to move subtitle box': '拖动移动字幕框',
+    'Drag to resize subtitle box': '拖动缩放字幕框',
+    'Hide subtitle box (W or bottom button to restore)': '隐藏字幕框（按 W 或点底部「视频小窗」可恢复）',
+    'Follow current lyric': '跟随当前字幕',
     // 段落标签 / 背景和声
     'Song Part Tag': '段落标签',
     'Background vocals (x-bg)': '背景和声（x-bg）',

@@ -2,6 +2,7 @@ import type { RenderConfig, VideoPreset } from '../types';
 import { bubbleGamePreset } from './bubbleGamePreset';
 import { classicCardPreset } from './classicCardPreset';
 import { fullLyricsPreset } from './fullLyricsPreset';
+import { videoFullscreenPreset } from './videoFullscreenPreset';
 import { sanitizeCommonSpecialConfig } from './shared';
 import {
   createDefaultSpecialPresetsConfig,
@@ -26,6 +27,7 @@ export const SPECIAL_PRESETS: readonly SpecialPresetDefinition[] = [
   classicCardPreset,
   fullLyricsPreset,
   bubbleGamePreset,
+  videoFullscreenPreset,
 ];
 
 export const SPECIAL_PRESET_MAP: ReadonlyMap<SpecialPresetId, SpecialPresetDefinition> = new Map(

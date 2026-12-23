@@ -361,6 +361,13 @@ export async function renderWithFFmpeg(options: FFmpegRenderOptions): Promise<FF
     }
   }
 
+  // 【视频全屏】导出：加载主媒体视频，逐帧 seek 后画进画布（不烧录字幕框）
+  let cleanupMainVideo = () => {};
+  const existingMainVideo = getExistingMainVideo(audioFile, metadata, videoMap);
+  if (preset === 'special_video_fullscreen' && !existingMainVideo) {
+    cleanupMainVideo = await loadMainVideoFromFile(audioFile, videoMap);
+  }
+
   // DEBUG: Check video map
   onLog?.(`[FFmpeg] VideoMap keys: ${Array.from(videoMap.keys()).join(', ')}`);
   onLog?.(`[FFmpeg] RenderConfig Source: ${renderConfig.backgroundSource}`);
@@ -486,7 +493,8 @@ export async function renderWithFFmpeg(options: FFmpegRenderOptions): Promise<FF
       isFirstSong,
       vizFreqData,
       vizWaveData,
-      specialAudioData
+      specialAudioData,
+      videoMap.get(MAIN_MEDIA_VIDEO_ID) ?? existingMainVideo ?? null
     );
 
     // Export frame as JPEG
@@ -571,6 +579,8 @@ export async function renderWithFFmpeg(options: FFmpegRenderOptions): Promise<FF
   }
 
   onProgress(100, 'Complete!');
+
+  cleanupMainVideo();
 
   return {
     blob: outputBlob,
@@ -737,7 +747,13 @@ async function syncVideoElements(
   videoMap.forEach((vid, id) => {
     let targetTime = -1;
 
-    if (id === '__custom_bg_video__') {
+    if (id === '__main_media__') {
+      const duration = vid.duration || 1;
+      if (duration > 0) {
+        // 主媒体就是当前曲目本身，按曲目内时间 seek
+        targetTime = Math.min(time, Math.max(0, duration - 0.001));
+      }
+    } else if (id === '__custom_bg_video__') {
       const duration = vid.duration || 1;
       if (duration > 0) {
         targetTime = globalTime % duration;
@@ -835,6 +851,81 @@ async function loadVidIntoMap(id: string, url: string, videoMap: Map<string, HTM
     vid.src = url;
     vid.load();
   });
+}
+
+const MAIN_MEDIA_VIDEO_ID = '__main_media__';
+
+/**
+ * 【视频全屏】导出时，把主媒体文件加载成 <video> 并同步到 videoMap。
+ * 纯音频文件不加载；返回的 cleanup 用于释放 object URL。
+ */
+async function loadMainVideoFromFile(
+  file: File | Blob,
+  videoMap: Map<string, HTMLVideoElement>
+): Promise<() => void> {
+  if (file.type.startsWith('audio/')) return () => {};
+
+  const url = URL.createObjectURL(file);
+  const vid = document.createElement('video');
+  vid.crossOrigin = 'anonymous';
+  vid.muted = true;
+  vid.playsInline = true;
+  vid.preload = 'auto';
+
+  await new Promise<void>((resolve) => {
+    let resolved = false;
+    const done = () => {
+      if (resolved) return;
+      resolved = true;
+      resolve();
+    };
+    vid.onloadeddata = done;
+    vid.oncanplay = done;
+    vid.onerror = () => {
+      console.warn('Failed to load main media video');
+      done();
+    };
+    setTimeout(done, 10000);
+    vid.src = url;
+    vid.load();
+  });
+
+  if (!vid.videoWidth || !vid.videoHeight) {
+    try {
+      vid.removeAttribute('src');
+      vid.load();
+    } catch {
+      /* ignore */
+    }
+    URL.revokeObjectURL(url);
+    return () => {};
+  }
+
+  videoMap.set(MAIN_MEDIA_VIDEO_ID, vid);
+  return () => {
+    videoMap.delete(MAIN_MEDIA_VIDEO_ID);
+    try {
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.load();
+    } catch {
+      /* ignore */
+    }
+    URL.revokeObjectURL(url);
+  };
+}
+
+/**
+ * 视频文件的 metadata.coverUrl 通常就是主视频本身（App 会同时把它当封面）。
+ * 如果背景视频已经加载好了，就直接复用它，避免导出时同一路视频解码两次。
+ */
+function getExistingMainVideo(
+  file: File | Blob,
+  metadata: AudioMetadata,
+  videoMap: Map<string, HTMLVideoElement>
+): HTMLVideoElement | null {
+  if (!file.type.startsWith('video/') || metadata.backgroundType !== 'video') return null;
+  return videoMap.get('background') ?? null;
 }
 
 /**

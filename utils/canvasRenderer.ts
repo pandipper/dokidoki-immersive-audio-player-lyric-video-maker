@@ -51,7 +51,8 @@ export const drawCanvasFrame = (
     isFirstSongInPlaylist: boolean = true,
     frequencyData?: Uint8Array<ArrayBufferLike> | null,
     waveformData?: Uint8Array<ArrayBufferLike> | null,
-    specialAudioData?: SpecialAudioRenderData
+    specialAudioData?: SpecialAudioRenderData,
+    mainVideo?: HTMLVideoElement | null
 ) => {
     // Helper: HEX to RGB
     const hexToRgb = (hex: string) => {
@@ -1226,6 +1227,7 @@ export const drawCanvasFrame = (
             coverImgHeight,
             coverCacheKey: metadata.coverUrl || '',
             coverVideo,
+            mainVideo: mainVideo || null,
             staticPeaks: specialAudioData?.staticPeaks ?? null,
             liveBars,
             audioInfoLine: specialAudioData?.audioInfoLine ?? '',

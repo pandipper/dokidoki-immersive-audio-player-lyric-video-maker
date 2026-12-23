@@ -48,6 +48,7 @@ import { PRESET_CYCLE_LIST, PRESET_DEFINITIONS, videoPresetGroups, getPresetLeav
 import { preloadFontsForRender } from './utils/fonts';
 import { useUI } from './contexts/UIContext';
 import FloatingVideoWindow from './components/FloatingVideoWindow';
+import FloatingSubtitleBox from './components/FloatingSubtitleBox';
 import { translate, loadLang, saveLang, type Lang } from './locales';
 import {
   formatFlexibleTimecode,
@@ -371,6 +372,9 @@ function App() {
   const [videoWindowVisible, setVideoWindowVisible] = useState(true);
   const [videoWindowPinned, setVideoWindowPinned] = useState(false);
   const [videoAspect, setVideoAspect] = useState(0); // 0 表示纯音频文件
+  // 【视频全屏】预设下，悬浮小窗变成字幕框；这个开关只管字幕框，视频保持全屏。
+  // 默认显示；进入预设或载入字幕时会自动置为 true。
+  const [subtitleBoxVisible, setSubtitleBoxVisible] = useState(true);
 
 
   // State: Playback
@@ -642,6 +646,52 @@ function App() {
     }
     return shiftedLyrics;
   }, [shiftedLyrics, renderConfig.lyricDisplayMode, preset, duration]);
+
+  // 【视频全屏】预设：视频铺满画面，悬浮小窗改为字幕框。
+  const isVideoFullscreenPreset = preset === 'special_video_fullscreen';
+  const isFloatingPanelVisible = isVideoFullscreenPreset
+    ? adjustedLyrics.length > 0 && subtitleBoxVisible
+    : videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned);
+
+  // 进入【视频全屏】或载入字幕后，默认显示字幕框；没有字幕就不显示。
+  useEffect(() => {
+    if (!isVideoFullscreenPreset) return;
+    if (lyrics.length > 0) setSubtitleBoxVisible(true);
+  }, [isVideoFullscreenPreset, lyrics]);
+
+  // 字幕框点击跳转：只 seek，暂停时保持暂停。
+  const handleSubtitleSeek = useCallback((time: number) => {
+    const el = audioRef.current;
+    if (!el) return;
+    const max = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : time;
+    const clamped = Math.max(0, Math.min(time, max));
+    el.currentTime = clamped;
+    setCurrentTime(clamped);
+  }, []);
+
+  // W 键 / 底部「视频小窗」按钮：普通模式开关视频小窗；【视频全屏】只开关字幕框。
+  const toggleFloatingPanel = useCallback(() => {
+    if (isVideoFullscreenPreset) {
+      if (adjustedLyrics.length === 0) {
+        toast.info(tr('No lyrics to show'), { id: 'video-window' });
+        return;
+      }
+      const next = !subtitleBoxVisible;
+      setSubtitleBoxVisible(next);
+      toast.success(
+        next ? tr('Subtitle box: shown') : tr('Subtitle box: hidden'),
+        { id: 'video-window' }
+      );
+      return;
+    }
+    const nextVisible = !isFloatingPanelVisible;
+    setVideoWindowVisible(nextVisible);
+    setVideoWindowPinned(nextVisible && isSpecialPreset(preset));
+    toast.success(
+      nextVisible ? tr('Floating video window: shown') : tr('Floating video window: hidden'),
+      { id: 'video-window' }
+    );
+  }, [isVideoFullscreenPreset, adjustedLyrics.length, subtitleBoxVisible, isFloatingPanelVisible, preset, toast, tr]);
 
   // Detect unsynced lyrics (all timestamps are 0 — e.g. embedded USLT without timing)
   const isUnsyncedLyrics = useMemo(() => {
@@ -1985,7 +2035,8 @@ function App() {
           renderConfig.renderMode === 'current' || (queueIndex === 0),
           exportFreqBuf as any,
           exportWaveBuf as any,
-          specialAudioData
+          specialAudioData,
+          audioEl
         );
       }
     };
@@ -3349,18 +3400,7 @@ function App() {
         case 'w': // Toggle floating video window (W = Window)
           if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) break;
           e.preventDefault();
-          {
-            // specialPreset 模式下小窗默认被预设画面顶掉，此时按 W 是「强行唤出」，
-            // 需要同时打开总开关并 pin 住，否则 visible 表达式仍然是 false。
-            const currentlyVisible = videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned);
-            const nextVisible = !currentlyVisible;
-            setVideoWindowVisible(nextVisible);
-            setVideoWindowPinned(nextVisible && isSpecialPreset(preset));
-            toast.success(
-              nextVisible ? tr('Floating video window: shown') : tr('Floating video window: hidden'),
-              { id: 'video-window' }
-            );
-          }
+          toggleFloatingPanel();
           break;
 
       }
@@ -3368,7 +3408,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isPlaying, repeatMode, activeTab, isRendering, resetIdleTimer, handleAbortRender, isPlaylistMode, playNextSong, playPreviousSong, toast, isMinimalMode, preset, bypassAutoHide, isMuted, showRenderSettings, showShortcutInfo, videoWindowVisible, videoWindowPinned, openBottomDropdown]);
+    }, [isPlaying, repeatMode, activeTab, isRendering, resetIdleTimer, handleAbortRender, isPlaylistMode, playNextSong, playPreviousSong, toast, isMinimalMode, preset, bypassAutoHide, isMuted, showRenderSettings, showShortcutInfo, toggleFloatingPanel, openBottomDropdown]);
 
   // Smooth Playback Animation Loop (Throttled to ~30fps)
   useEffect(() => {
@@ -3586,14 +3626,21 @@ function App() {
       )}
       {/* 悬浮视频小窗：左侧边缘垂直居中。
           播放器本体就是这个 <video>，音画天然同步；纯音频文件时窗口内显示音符占位。
-          specialPreset 模式下主画面由预设 canvas 接管，小窗默认让位（除非用户手动 pin）。 */}
+          specialPreset 模式下主画面由预设 canvas 接管，小窗默认让位（除非用户手动 pin）。
+          【视频全屏】预设是例外：同一个 <video> 铺满应用画面，小窗改为左侧字幕框。 */}
       <FloatingVideoWindow
         aspect={videoAspect}
         title={displayTitle}
-        visible={videoWindowVisible && !isRendering && (!isSpecialPreset(preset) || videoWindowPinned)}
+        visible={isVideoFullscreenPreset
+          ? !isRendering
+          : (videoWindowVisible && !isRendering && (!isSpecialPreset(preset) || videoWindowPinned))}
         onVisibleChange={setVideoWindowVisible}
         uiScale={uiScale}
         disabled={isRendering}
+        fullscreen={isVideoFullscreenPreset}
+        coverUrl={isVideoFullscreenPreset && videoAspect <= 0 && metadata.backgroundType !== 'video'
+          ? metadata.coverUrl
+          : null}
       >
         <video
           key={audioElementKey}
@@ -3641,6 +3688,21 @@ function App() {
           className="w-full h-full object-contain bg-black"
         />
       </FloatingVideoWindow>
+
+      {/* 【视频全屏】的字幕框：有字幕才显示；位置/宽高由组件自己存 localStorage */}
+      {isVideoFullscreenPreset && !isRendering && adjustedLyrics.length > 0 && (
+        <FloatingSubtitleBox
+          lyrics={adjustedLyrics}
+          activeIndex={currentLyricIndex}
+          visible={subtitleBoxVisible}
+          onVisibleChange={setSubtitleBoxVisible}
+          onSeek={handleSubtitleSeek}
+          uiScale={uiScale}
+          title={displayTitle}
+          disabled={isRendering}
+          lang={lang}
+        />
+      )}
 
       {/* Audio Preview Elements */}
       {activeAudioSlides.map(s => (
@@ -3868,8 +3930,9 @@ function App() {
         {/* Preview Zone Wrapper: constrains absolute overlays (Channel Info, Floating Notes, Song Info) to the preview area only */}
         <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col">
 
-        {/* Special Visual Preset Canvas Live Preview */}
-        {isSpecialPreset(preset) && !isRendering && (
+        {/* Special Visual Preset Canvas Live Preview
+            【视频全屏】的实时预览是 DOM 视频层 + 字幕框，不走这个 canvas。 */}
+        {isSpecialPreset(preset) && !isRendering && preset !== 'special_video_fullscreen' && (
           <div className="absolute inset-0 z-[5] pointer-events-none">
             <SpecialPresetPreview
               preset={preset}
@@ -5489,20 +5552,15 @@ function App() {
                     <input type="file" name="audio-file" id="audio-file" accept={AUDIO_VIDEO_ACCEPT} className="hidden" onChange={handleAudioUpload} disabled={isRendering} />
                   </label>
                   <button
-                    onClick={() => {
-                      const currentlyVisible = videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned);
-                      const nextVisible = !currentlyVisible;
-                      setVideoWindowVisible(nextVisible);
-                      setVideoWindowPinned(nextVisible && isSpecialPreset(preset));
-                    }}
-                    className={`p-2 rounded-lg hover:bg-white/10 transition-colors flex items-center justify-center ${(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? 'text-amber-400' : 'text-zinc-300 hover:text-white ring-1 ring-amber-400/40 bg-amber-400/5'}`}
-                    title={(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned))
+                    onClick={toggleFloatingPanel}
+                    className={`p-2 rounded-lg hover:bg-white/10 transition-colors flex items-center justify-center ${isFloatingPanelVisible ? 'text-amber-400' : 'text-zinc-300 hover:text-white ring-1 ring-amber-400/40 bg-amber-400/5'}`}
+                    title={isFloatingPanelVisible
                       ? tr('视频小窗 (W)')
                       : tr('恢复视频小窗 (W)')}
-                    aria-label={(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? tr('视频小窗') : tr('恢复视频小窗')}
+                    aria-label={isFloatingPanelVisible ? tr('视频小窗') : tr('恢复视频小窗')}
                     disabled={isRendering}
                   >
-                    {(videoWindowVisible && (!isSpecialPreset(preset) || videoWindowPinned)) ? <Video size={18} /> : <EyeOff size={18} />}
+                    {isFloatingPanelVisible ? <Video size={18} /> : <EyeOff size={18} />}
                   </button>
                   <div className="flex items-center gap-1">
                       <label className={`p-2 rounded-lg hover:bg-white/10 cursor-pointer transition-colors ${lyrics.length > 0 ? 'text-amber-400' : 'text-zinc-400 hover:text-white'}`} title={tr('Load Lyrics (.lrc, .elrc, .srt, .vtt, .ttml, .applejson, .lyricsfile, .srv1-3, .ass, .sub, .smi, .txt) (2)')}>

@@ -63,6 +63,13 @@ interface FloatingVideoWindowProps {
     uiScale: number;
     /** 是否处于渲染导出中（此时禁止交互） */
     disabled?: boolean;
+    /**
+     * 【视频全屏】模式：同一个 <video> 只切换容器布局，铺满整个应用画面。
+     * 此时不渲染标题栏/缩放手柄，也不读写普通小窗的位置尺寸。
+     */
+    fullscreen?: boolean;
+    /** 全屏模式下的纯音频占位：显示封面图；null 表示黑底 */
+    coverUrl?: string | null;
     children: React.ReactNode;
 }
 
@@ -73,8 +80,11 @@ const FloatingVideoWindow: React.FC<FloatingVideoWindowProps> = ({
     onVisibleChange,
     uiScale,
     disabled = false,
+    fullscreen = false,
+    coverUrl = null,
     children,
 }) => {
+    const fullscreenMode = fullscreen;
     const initial = useMemo(loadState, []);
     const [x, setX] = useState(initial.x);
     const [y, setY] = useState(() => (initial.y > 0 ? initial.y : window.innerHeight / 2));
@@ -95,25 +105,27 @@ const FloatingVideoWindow: React.FC<FloatingVideoWindowProps> = ({
     // 这样即使用户把窗口收起来，刷新后也一定会重新出现，
     // 不会出现「关掉之后再也没法找回」的情况。
     useEffect(() => {
+        if (fullscreenMode) return;
         saveState({ x, y, width, hasUserResized });
-    }, [x, y, width, hasUserResized]);
+    }, [x, y, width, hasUserResized, fullscreenMode]);
 
     // 视口尺寸变化时，把窗口拉回可视范围内
     useEffect(() => {
+        if (fullscreenMode) return;
         const handleResize = () => {
             setY(prev => Math.min(Math.max(prev, 60), window.innerHeight - 60));
             setX(prev => Math.min(Math.max(prev, 0), Math.max(0, window.innerWidth - 80)));
         };
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
-    }, []);
+    }, [fullscreenMode]);
 
     // 首次拿到真实视频比例时，自动选一个合适的初始宽度（用户手动调过就不再干预）
     useEffect(() => {
-        if (hasUserResized || aspect <= 0) return;
+        if (fullscreenMode || hasUserResized || aspect <= 0) return;
         const targetWidth = aspect >= 1 ? 340 : 340 * aspect;
         setWidth(Math.round(Math.max(MIN_WIDTH, targetWidth)));
-    }, [aspect, hasUserResized]);
+    }, [aspect, hasUserResized, fullscreenMode]);
 
     const handleDragStart = useCallback((e: React.PointerEvent) => {
         if (disabled) return;
@@ -183,14 +195,14 @@ const FloatingVideoWindow: React.FC<FloatingVideoWindowProps> = ({
 
     return (
         <div
-            className="absolute z-[80] select-none"
+            className={`absolute select-none ${fullscreenMode ? 'inset-0' : 'z-[80]'}`}
             style={{
-                left: `${x}px`,
-                top: `${y}px`,
-                width: `${width}px`,
-                transform: 'translateY(-50%)',
+                ...(fullscreenMode
+                    ? { left: 0, top: 0, width: '100%', height: '100%', zIndex: 6 }
+                    : { left: `${x}px`, top: `${y}px`, width: `${width}px`, zIndex: 80 }),
+                transform: fullscreenMode ? 'none' : 'translateY(-50%)',
                 opacity: visible ? 1 : 0,
-                pointerEvents: visible && !disabled ? 'auto' : 'none',
+                pointerEvents: fullscreenMode ? 'none' : (visible && !disabled ? 'auto' : 'none'),
                 transition: isDragging || isResizing ? 'none' : 'opacity 300ms ease',
             }}
             onPointerEnter={() => setIsHovered(true)}
@@ -199,68 +211,84 @@ const FloatingVideoWindow: React.FC<FloatingVideoWindowProps> = ({
             onPointerMove={e => e.stopPropagation()}
             onDoubleClick={e => e.stopPropagation()}
         >
-            {/* 窗口本体 */}
+            {/* 窗口本体：全屏模式下就是铺满应用画面的视频层 */}
             <div
-                className={`relative rounded-xl overflow-hidden bg-black ring-1 transition-shadow duration-300 ${chromeVisible
-                    ? 'ring-amber-400/50 shadow-[0_0_0_1px_rgba(0,0,0,0.6),0_18px_48px_-12px_rgba(0,0,0,0.9)]'
-                    : 'ring-white/10 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.85)]'
+                className={`relative overflow-hidden bg-black ${fullscreenMode
+                    ? ''
+                    : `rounded-xl ring-1 transition-shadow duration-300 ${chromeVisible
+                        ? 'ring-amber-400/50 shadow-[0_0_0_1px_rgba(0,0,0,0.6),0_18px_48px_-12px_rgba(0,0,0,0.9)]'
+                        : 'ring-white/10 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.85)]'
+                    }`
                     }`}
-                style={{ height: `${height}px` }}
+                style={fullscreenMode ? { width: '100%', height: '100%' } : { height: `${height}px` }}
             >
                 {/* 媒体本体 */}
                 <div className="absolute inset-0">
                     {children}
                 </div>
 
-                {/* 纯音频占位 */}
-                {aspect <= 0 && (
+                {/* 全屏模式 + 纯音频：显示封面图；没有封面就保持黑底 */}
+                {fullscreenMode && aspect <= 0 && coverUrl && (
+                    <img
+                        src={coverUrl}
+                        alt=""
+                        className="absolute inset-0 w-full h-full object-contain bg-black pointer-events-none"
+                    />
+                )}
+
+                {/* 纯音频占位（普通小窗） */}
+                {!fullscreenMode && aspect <= 0 && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-zinc-600 pointer-events-none">
                         <Music size={Math.max(18, Math.min(40, width * 0.16))} />
                         <span className="text-[10px] tracking-wide">纯音频</span>
                     </div>
                 )}
 
-                {/* 拖拽 / 标题栏 */}
-                <div
-                    className="absolute inset-x-0 top-0 h-7 flex items-center gap-1.5 px-2 cursor-grab active:cursor-grabbing"
-                    style={{
-                        background: chromeVisible ? 'linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0))' : 'transparent',
-                        opacity: chromeVisible ? 1 : 0,
-                        transition: 'opacity 200ms ease',
-                    }}
-                    onPointerDown={handleDragStart}
-                    onPointerMove={handleDragMove}
-                    onPointerUp={handleDragEnd}
-                    onPointerCancel={handleDragEnd}
-                    title="拖动移动窗口"
-                >
-                    <GripVertical size={13} className="text-amber-400/80 shrink-0" />
-                    <span className="text-[10px] text-zinc-300 truncate flex-1">{title || '视频'}</span>
-                    <button
-                        className="p-0.5 rounded text-zinc-400 hover:text-white hover:bg-white/15 transition-colors shrink-0"
-                        title="隐藏视频窗口（按 W 或点底部「视频小窗」可恢复）"
-                        onPointerDown={e => e.stopPropagation()}
-                        onClick={e => { e.stopPropagation(); onVisibleChange(false); }}
-                    >
-                        <Minus size={12} />
-                    </button>
-                </div>
+                {/* 拖拽 / 标题栏（全屏模式下隐藏） */}
+                {!fullscreenMode && (
+                    <>
+                        <div
+                            className="absolute inset-x-0 top-0 h-7 flex items-center gap-1.5 px-2 cursor-grab active:cursor-grabbing"
+                            style={{
+                                background: chromeVisible ? 'linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0))' : 'transparent',
+                                opacity: chromeVisible ? 1 : 0,
+                                transition: 'opacity 200ms ease',
+                            }}
+                            onPointerDown={handleDragStart}
+                            onPointerMove={handleDragMove}
+                            onPointerUp={handleDragEnd}
+                            onPointerCancel={handleDragEnd}
+                            title="拖动移动窗口"
+                        >
+                            <GripVertical size={13} className="text-amber-400/80 shrink-0" />
+                            <span className="text-[10px] text-zinc-300 truncate flex-1">{title || '视频'}</span>
+                            <button
+                                className="p-0.5 rounded text-zinc-400 hover:text-white hover:bg-white/15 transition-colors shrink-0"
+                                title="隐藏视频窗口（按 W 或点底部「视频小窗」可恢复）"
+                                onPointerDown={e => e.stopPropagation()}
+                                onClick={e => { e.stopPropagation(); onVisibleChange(false); }}
+                            >
+                                <Minus size={12} />
+                            </button>
+                        </div>
 
-                {/* 缩放手柄 */}
-                <div
-                    className="absolute bottom-0 right-0 w-5 h-5 cursor-nwse-resize"
-                    style={{
-                        opacity: chromeVisible ? 1 : 0,
-                        transition: 'opacity 200ms ease',
-                        background: 'linear-gradient(135deg, transparent 50%, rgba(251,191,36,0.55) 50%)',
-                        borderBottomRightRadius: '0.75rem',
-                    }}
-                    onPointerDown={handleResizeStart}
-                    onPointerMove={handleResizeMove}
-                    onPointerUp={handleResizeEnd}
-                    onPointerCancel={handleResizeEnd}
-                    title="拖动缩放窗口"
-                />
+                        {/* 缩放手柄 */}
+                        <div
+                            className="absolute bottom-0 right-0 w-5 h-5 cursor-nwse-resize"
+                            style={{
+                                opacity: chromeVisible ? 1 : 0,
+                                transition: 'opacity 200ms ease',
+                                background: 'linear-gradient(135deg, transparent 50%, rgba(251,191,36,0.55) 50%)',
+                                borderBottomRightRadius: '0.75rem',
+                            }}
+                            onPointerDown={handleResizeStart}
+                            onPointerMove={handleResizeMove}
+                            onPointerUp={handleResizeEnd}
+                            onPointerCancel={handleResizeEnd}
+                            title="拖动缩放窗口"
+                        />
+                    </>
+                )}
             </div>
         </div>
     );

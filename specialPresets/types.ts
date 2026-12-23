@@ -9,7 +9,8 @@ import type { AudioMetadata, LyricLine, RenderConfig } from '../types';
 export type SpecialPresetId =
   | 'special_classic_card'
   | 'special_full_lyrics'
-  | 'special_bubble_game';
+  | 'special_bubble_game'
+  | 'special_video_fullscreen';
 
 export type SpecialThemeId = 'amber' | 'midnight' | 'mono' | 'sunset' | 'neon' | 'custom';
 
@@ -62,8 +63,20 @@ export interface SpecialPresetsConfig {
   classicCard: ClassicCardSpecialConfig;
   fullLyrics: FullLyricsSpecialConfig;
   bubbleGame: BubbleGameSpecialConfig;
+  videoFullscreen: VideoFullscreenSpecialConfig;
   [customPresetKey: string]: unknown;
 }
+
+/**
+ * 【视频全屏】预设的专属配置。
+ *
+ * 目前这个预设没有额外的渲染参数：视频始终 contain 铺满、字幕框的
+ * 位置和尺寸由 FloatingSubtitleBox 自己存 localStorage（和普通视频小窗分开）。
+ * 保留这个空对象是为了让 specialPresets 的导出/导入与 sanitize 流程保持完整。
+ */
+export interface VideoFullscreenSpecialConfig {}
+
+export const DEFAULT_VIDEO_FULLSCREEN_CONFIG: VideoFullscreenSpecialConfig = {};
 
 export const DEFAULT_BUBBLE_GAME_EMOJIS = '🐱 🐰 🐻 🐼 🦊 🐸 🍓 🍭 ⭐ 🌈 🎵 🦄';
 
@@ -108,6 +121,7 @@ export function createDefaultSpecialPresetsConfig(): SpecialPresetsConfig {
     classicCard: { ...DEFAULT_CLASSIC_CARD_CONFIG },
     fullLyrics: { ...DEFAULT_FULL_LYRICS_CONFIG },
     bubbleGame: { ...DEFAULT_BUBBLE_GAME_CONFIG, customIcons: [] },
+    videoFullscreen: { ...DEFAULT_VIDEO_FULLSCREEN_CONFIG },
   };
 }
 
@@ -132,6 +146,12 @@ export interface SpecialPresetRenderContext {
   coverImgHeight: number;
   coverCacheKey: string;
   coverVideo: HTMLVideoElement | null;
+  /**
+   * 主媒体本身（当前正在播放的 <video>）。
+   * 只有【视频全屏】预设会用它：预览走 DOM 视频层，导出时用它铺满画布。
+   * 其他预设仍然使用 coverVideo（封面/背景视频）。
+   */
+  mainVideo?: HTMLVideoElement | null;
   staticPeaks: Float32Array | null;
   liveBars: Float32Array | null;
   audioInfoLine: string;

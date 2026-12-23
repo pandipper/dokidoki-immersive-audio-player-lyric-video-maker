@@ -170,7 +170,13 @@ async function syncVideoElements(
     videoMap.forEach((vid, id) => {
         let targetTime = -1;
 
-        if (id === '__custom_bg_video__') {
+        if (id === '__main_media__') {
+            const duration = vid.duration || 1;
+            if (duration > 0) {
+                // 主媒体就是当前曲目本身，按曲目内时间 seek
+                targetTime = Math.min(time, Math.max(0, duration - 0.001));
+            }
+        } else if (id === '__custom_bg_video__') {
             const duration = vid.duration || 1;
             if (duration > 0) {
                 // Use globalTime if available for continuous playlist looping, else fall back to track time
@@ -283,6 +289,81 @@ async function loadVidIntoMap(id: string, url: string, videoMap: Map<string, HTM
     });
 }
 
+const MAIN_MEDIA_VIDEO_ID = '__main_media__';
+
+/**
+ * 【视频全屏】导出时，把主媒体文件加载成 <video> 并同步到 videoMap。
+ * 纯音频文件不加载；返回的 cleanup 用于释放 object URL。
+ */
+async function loadMainVideoFromFile(
+    file: File | Blob,
+    videoMap: Map<string, HTMLVideoElement>
+): Promise<() => void> {
+    if (file.type.startsWith('audio/')) return () => {};
+
+    const url = URL.createObjectURL(file);
+    const vid = document.createElement('video');
+    vid.crossOrigin = 'anonymous';
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.preload = 'auto';
+
+    await new Promise<void>((resolve) => {
+        let resolved = false;
+        const done = () => {
+            if (resolved) return;
+            resolved = true;
+            resolve();
+        };
+        vid.onloadeddata = done;
+        vid.oncanplay = done;
+        vid.onerror = () => {
+            console.warn('Failed to load main media video');
+            done();
+        };
+        setTimeout(done, 10000);
+        vid.src = url;
+        vid.load();
+    });
+
+    if (!vid.videoWidth || !vid.videoHeight) {
+        try {
+            vid.removeAttribute('src');
+            vid.load();
+        } catch {
+            /* ignore */
+        }
+        URL.revokeObjectURL(url);
+        return () => {};
+    }
+
+    videoMap.set(MAIN_MEDIA_VIDEO_ID, vid);
+    return () => {
+        videoMap.delete(MAIN_MEDIA_VIDEO_ID);
+        try {
+            vid.pause();
+            vid.removeAttribute('src');
+            vid.load();
+        } catch {
+            /* ignore */
+        }
+        URL.revokeObjectURL(url);
+    };
+}
+
+/**
+ * 视频文件的 metadata.coverUrl 通常就是主视频本身（App 会同时把它当封面）。
+ * 如果背景视频已经加载好了，就直接复用它，避免导出时同一路视频解码两次。
+ */
+function getExistingMainVideo(
+    file: File | Blob,
+    metadata: AudioMetadata,
+    videoMap: Map<string, HTMLVideoElement>
+): HTMLVideoElement | null {
+    if (!file.type.startsWith('video/') || metadata.backgroundType !== 'video') return null;
+    return videoMap.get('background') ?? null;
+}
+
 /**
  * Main Render Function
  */
@@ -318,6 +399,13 @@ export async function renderWithWebCodecs(options: WebCodecsRenderOptions): Prom
 
     onProgress(0, 'Initializing WebCodecs...');
     await preloadSpecialPresetAssets(preset, renderConfig);
+
+    // 【视频全屏】导出：加载主媒体视频，逐帧 seek 后画进画布（不烧录字幕框）
+    let cleanupMainVideo = () => {};
+    const existingMainVideo = getExistingMainVideo(audioFile, metadata, videoMap);
+    if (preset === 'special_video_fullscreen' && !existingMainVideo) {
+        cleanupMainVideo = await loadMainVideoFromFile(audioFile, videoMap);
+    }
 
     // 1. Prepare Audio
     onLog?.('Decoding audio...');
@@ -518,7 +606,8 @@ export async function renderWithWebCodecs(options: WebCodecsRenderOptions): Prom
             isFirstSong,
             vizFreqData,
             vizWaveData,
-            specialAudioData
+            specialAudioData,
+            videoMap.get(MAIN_MEDIA_VIDEO_ID) ?? existingMainVideo ?? null
         );
 
         const timestamp = Math.round(frame * frameDurationMicro);
@@ -545,6 +634,8 @@ export async function renderWithWebCodecs(options: WebCodecsRenderOptions): Prom
     onProgress(99, 'Finalizing frames...');
     await videoEncoder.flush();
     muxer.finalize();
+
+    cleanupMainVideo();
 
     const { buffer } = muxer.target as ArrayBufferTarget;
     onProgress(100, 'Done!');
@@ -698,6 +789,13 @@ export async function renderPlaylistWithWebCodecs(
             }
         }
 
+        // 【视频全屏】导出：每首歌的主媒体视频单独加载，渲染完立刻释放
+        let cleanupMainVideo = () => {};
+        const existingMainVideo = getExistingMainVideo(track.audioFile, track.metadata, videoMap);
+        if (preset === 'special_video_fullscreen' && !existingMainVideo) {
+            cleanupMainVideo = await loadMainVideoFromFile(track.audioFile, videoMap);
+        }
+
         // A. Decode Audio
         onLog?.(`Decoding track ${i + 1} audio...`);
         let trackAudioBuffer = i === 0 ? firstAudioBuffer : await decodeAudio(track.audioFile);
@@ -826,7 +924,8 @@ export async function renderPlaylistWithWebCodecs(
                 isFirst,
                 vizFreqData,
                 vizWaveData,
-                specialAudioData
+                specialAudioData,
+                videoMap.get(MAIN_MEDIA_VIDEO_ID) ?? existingMainVideo ?? null
             );
 
             const timestamp = currentTimeMicro + Math.round(frame * frameDurationMicro);
@@ -850,6 +949,8 @@ export async function renderPlaylistWithWebCodecs(
             }
             if (frame % 5 === 0) await new Promise(r => setTimeout(r, 0));
         }
+
+        cleanupMainVideo();
 
         currentTimeMicro += Math.round(duration * 1_000_000);
         globalTrackStartTime += duration;
