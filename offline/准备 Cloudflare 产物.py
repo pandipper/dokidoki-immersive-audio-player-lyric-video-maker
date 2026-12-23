@@ -70,7 +70,7 @@ def main():
         for p, s in over:
             print(f'   {p}  {s/1048576:.2f} MB')
         sys.exit(1)
-    print('全部文件都在 25 MiB 以内 ✅')
+    print('全部文件都在 25 MiB 以内 OK')
     print(f'\n下一步：npx wrangler pages deploy "{DST}" --project-name=dokidoki')
 
 
