@@ -127,6 +127,27 @@ export const localFontFamilies = new Set([
     'Orbitron',
     'Shadows Into Light',
     'UnifrakturMaguntia',
+    'Archivo Black',
+    'Bagel Fat One',
+    'Big Shoulders Display',
+    'DM Mono',
+    'DM Sans',
+    'Fraunces',
+    'Fredoka',
+    'IBM Plex Mono',
+    'Instrument Serif',
+    'Inter',
+    'Playfair Display',
+    'Press Start 2P',
+    'Syne',
+    'Unbounded',
+    'VT323',
+    'Space Grotesk',
+    'JetBrains Mono',
+    'Anton',
+    'Pacifico',
+    'Caveat',
+    'Nunito',
 ]);
 
 /** 系统字体前缀，无需联网 */
@@ -267,4 +288,21 @@ export const preloadFontsForRender = async (
     );
     // 字体服务器抽风时不要让导出卡住
     await Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))]);
+};
+
+const SPECIAL_PRESET_FONT_FAMILIES: Record<string, string[]> = {
+    special_kinetik: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Syne', 'Instrument Serif', 'Archivo Black', 'Playfair Display'],
+    special_verse_motion: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'DM Sans', 'DM Mono', 'Playfair Display'],
+    special_tetris_text: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Press Start 2P', 'VT323'],
+    special_verso: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Syne', 'Fraunces', 'DM Sans', 'IBM Plex Mono', 'Playfair Display'],
+    special_lyric_poster: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Big Shoulders Display', 'Unbounded', 'Instrument Serif', 'Anton', 'Archivo Black', 'Playfair Display'],
+    special_mochi_lyrics: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Bagel Fat One', 'Fredoka', 'Fredoka One', 'Pacifico', 'Caveat', 'Nunito'],
+    special_kinetic_stage: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Instrument Serif', 'Playfair Display'],
+    special_vector_stage: ['Space Grotesk', 'Inter', 'JetBrains Mono', 'Syne', 'Instrument Serif', 'Archivo Black', 'Playfair Display'],
+};
+
+export const preloadSpecialPresetFonts = (preset: string) => {
+    const families = SPECIAL_PRESET_FONT_FAMILIES[preset];
+    if (!families) return Promise.resolve();
+    return preloadFontsForRender(families, 'AaBbZz0123456789');
 };

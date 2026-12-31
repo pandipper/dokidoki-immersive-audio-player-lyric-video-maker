@@ -1,7 +1,16 @@
 import type { RenderConfig, VideoPreset } from '../types';
+import { preloadSpecialPresetFonts } from '../utils/fonts';
 import { bubbleGamePreset } from './bubbleGamePreset';
 import { classicCardPreset } from './classicCardPreset';
 import { fullLyricsPreset } from './fullLyricsPreset';
+import { kineticStagePreset } from './kineticStagePreset';
+import { kinetikPreset } from './kinetikPreset';
+import { lyricPosterPreset } from './lyricPosterPreset';
+import { mochiLyricsPreset } from './mochiLyricsPreset';
+import { tetrisTextPreset } from './tetrisTextPreset';
+import { vectorStagePreset } from './vectorStagePreset';
+import { verseMotionPreset } from './verseMotionPreset';
+import { versoPreset } from './versoPreset';
 import { videoFullscreenPreset } from './videoFullscreenPreset';
 import { sanitizeCommonSpecialConfig } from './shared';
 import {
@@ -27,6 +36,14 @@ export const SPECIAL_PRESETS: readonly SpecialPresetDefinition[] = [
   classicCardPreset,
   fullLyricsPreset,
   bubbleGamePreset,
+  kinetikPreset,
+  verseMotionPreset,
+  tetrisTextPreset,
+  versoPreset,
+  lyricPosterPreset,
+  mochiLyricsPreset,
+  kineticStagePreset,
+  vectorStagePreset,
   videoFullscreenPreset,
 ];
 
@@ -92,9 +109,10 @@ export async function preloadSpecialPresetAssets(
   config: RenderConfig
 ): Promise<void> {
   const def = getSpecialPreset(preset);
-  if (def?.preloadAssets) {
-    await def.preloadAssets(config);
-  }
+  await Promise.all([
+    preloadSpecialPresetFonts(preset),
+    def?.preloadAssets ? def.preloadAssets(config) : Promise.resolve(),
+  ]);
 }
 
 export * from './types';

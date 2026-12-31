@@ -71,6 +71,7 @@ import { renderWithFFmpeg, renderPlaylistWithFFmpeg, isFFmpegAvailable, getFFmpe
 import { renderWithWebCodecs, renderPlaylistWithWebCodecs, isWebCodecsSupported } from './utils/webCodecsRenderer';
 import { extractAudioMetadataAndCover, AUDIO_VIDEO_EXTENSIONS, AUDIO_VIDEO_ACCEPT } from './utils/embeddedCover';
 import { generateRandomRenderConfig } from './utils/randomConfig';
+import { getTimestampPredictOptionsFromConfig, predictLyricTimestampsForTrack } from './utils/lyricTimestampPredictor';
 
 interface PlayerDropdownOption<T extends string = string> {
   label: string;
@@ -355,6 +356,7 @@ function App() {
     coverUrl: null,
   });
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
+  const [isPredictingTimestamps, setIsPredictingTimestamps] = useState(false);
   const [visualSlides, setVisualSlides] = useState<VisualSlide[]>([]);
   const [lyricOffset, setLyricOffset] = useState(0);
   // 字幕列表是否跟随播放自动滚动。
@@ -1018,6 +1020,46 @@ function App() {
     }
     // Allow re-upload
     e.target.value = '';
+  };
+
+  const handlePredictTimestamps = async () => {
+    const audioSource = currentAudioFile || audioSrc;
+    if (!audioSource || lyrics.length === 0) {
+      toast.info(tr('Load audio and lyrics first'));
+      return;
+    }
+
+    setIsPredictingTimestamps(true);
+    try {
+      const result = await predictLyricTimestampsForTrack(
+        '',
+        audioSource,
+        lyrics,
+        { ...getTimestampPredictOptionsFromConfig(renderConfig), scope: 'unsynced-and-words' }
+      );
+      if (result.meta.status === 'skipped-synced') {
+        toast.info(tr('Lyrics already have timestamps'));
+        return;
+      }
+      if (result.meta.status !== 'ready') {
+        toast.error(result.meta.note || tr('Failed to predict timestamps.'));
+        return;
+      }
+
+      setLyrics(result.lyrics);
+      if (result.lyrics.some(line => line.words && line.words.length > 0)) {
+        setRenderConfig(prev => ({ ...prev, highlightEffect: prev.highlightEffect === 'none' ? 'karaoke' : prev.highlightEffect }));
+      }
+      setPlaylist(prev => prev.map((item, idx) =>
+        idx === currentTrackIndex ? { ...item, parsedLyrics: result.lyrics } : item
+      ));
+      toast.success(`${tr('Timestamps applied')} · ${result.meta.lineCount} ${tr('lines')} / ${result.meta.wordCount} ${tr('words')}`);
+    } catch (err) {
+      console.error('Failed to predict timestamps:', err);
+      toast.error(tr('Failed to predict timestamps.'));
+    } finally {
+      setIsPredictingTimestamps(false);
+    }
   };
 
   // Sync lyrics from playlist changes (e.g. loaded/deleted in Editor)
@@ -6046,6 +6088,10 @@ function App() {
             ffmpegCodec={ffmpegCodec}
             setFfmpegCodec={setFfmpegCodec}
             hasVideoTrack={metadata.backgroundType === 'video'}
+            hasAudioLoaded={Boolean(currentAudioFile || audioSrc)}
+            hasLyricsLoaded={lyrics.some(line => line.text.trim().length > 0)}
+            isPredictingTimestamps={isPredictingTimestamps}
+            onPredictTimestamps={handlePredictTimestamps}
             duration={duration}
             currentTime={currentTime}
             onSeek={seekPlayerToTime}

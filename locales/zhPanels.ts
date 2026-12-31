@@ -717,4 +717,18 @@ export const zhPanels: Record<string, string> = {
     'Bubble Game Emoji List': '泡泡游戏表情列表',
     'Game Score & Progress HUD': '游戏得分与进度显示',
     'Show cover art, star score & progress bar': '显示封面、星标得分与进度条',
+    // Offline Timestamp Prediction
+    'Offline Timestamp Prediction': '离线时间戳预测',
+    'Auto Predict Timestamps': '自动预测时间戳',
+    'Align lyrics to the loaded audio locally; no network or AI service.':
+        '在本机将歌词对齐到当前音频，不联网、不调用 AI。',
+    'Predict timestamps from audio and lyrics': '根据音频和歌词预测时间戳',
+    'Predicting...': '预测中…',
+    'Auto Predict': '自动预测',
+    'Timestamps applied': '时间戳已应用',
+    'lines': '行',
+    'words': '词',
+    'Load audio and lyrics first': '请先载入音频和歌词',
+    'Lyrics already have timestamps': '歌词已有时间戳',
+    'Failed to predict timestamps.': '时间戳预测失败',
 };

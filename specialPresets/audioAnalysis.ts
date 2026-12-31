@@ -8,6 +8,24 @@ export interface AnalyzedTrackAudio {
 
 const analysisCache = new Map<string, Promise<AnalyzedTrackAudio | null>>();
 const MAX_CACHE_ENTRIES = 6;
+const blobIdentityMap = new WeakMap<Blob, number>();
+let nextBlobIdentity = 1;
+
+export function resolveTrackAudioCacheKey(
+  source: File | Blob | string | null | undefined,
+  fallbackKey?: string | null
+): string {
+  if (!source) return fallbackKey || '';
+  if (typeof source === 'string') return source;
+  let id = blobIdentityMap.get(source);
+  if (!id) {
+    id = nextBlobIdentity++;
+    blobIdentityMap.set(source, id);
+  }
+  const name = 'name' in source && typeof source.name === 'string' ? source.name : 'blob';
+  const lastMod = 'lastModified' in source && typeof source.lastModified === 'number' ? source.lastModified : 0;
+  return `blob#${id}:${name}:${source.size}:${lastMod}`;
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));

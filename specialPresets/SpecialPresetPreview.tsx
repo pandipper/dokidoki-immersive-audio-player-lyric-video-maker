@@ -5,7 +5,7 @@ import {
   SPECIAL_VIDEO_BUCKETS,
   type AnalyzedTrackAudio,
 } from './audioAnalysis';
-import { getSpecialPreset } from './index';
+import { getSpecialPreset, preloadSpecialPresetAssets } from './index';
 import { getCommonConfig, shiftLyricsWithWords } from './shared';
 
 interface SpecialPresetPreviewProps {
@@ -173,8 +173,8 @@ export const SpecialPresetPreview: React.FC<SpecialPresetPreviewProps> = ({
   useEffect(() => {
     let cancelled = false;
     const def = getSpecialPreset(preset);
-    if (def?.preloadAssets) {
-      def.preloadAssets(renderConfig).then(() => {
+    if (def) {
+      preloadSpecialPresetAssets(preset, renderConfig).then(() => {
         if (!cancelled) setAssetsTick(n => n + 1);
       });
     }

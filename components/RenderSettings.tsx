@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { X, Video, Settings, ImageIcon, Type, Layout, Palette, Music, FileText, Check, ListMusic, Bold, Italic, Underline, Strikethrough, AlignVerticalJustifyCenter, AlignVerticalJustifyStart, AlignVerticalJustifyEnd, Upload, Trash2, ChevronDown, Maximize, RotateCcw, Download, Sparkles, Activity, Shuffle, Sliders } from './Icons';
+import { X, Video, Settings, ImageIcon, Type, Layout, Palette, Music, FileText, Check, ListMusic, Bold, Italic, Underline, Strikethrough, AlignVerticalJustifyCenter, AlignVerticalJustifyStart, AlignVerticalJustifyEnd, Upload, Trash2, ChevronDown, Maximize, RotateCcw, Download, Sparkles, Activity, Shuffle, Sliders, Loader2 } from './Icons';
 import { RenderConfig, VideoPreset, RenderEngine, FFmpegCodec } from '../types';
 import { fontGroups, loadSingleGoogleFont, ensureFontLoaded } from '../utils/fonts';
 import { PRESET_DEFINITIONS, videoPresetGroups, getPresetLeaveReset } from '../utils/presets';
@@ -959,6 +959,10 @@ interface RenderSettingsProps {
     onInfoFontUpload?: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onClearInfoCustomFont?: () => void;
     hasVideoTrack?: boolean;
+    hasAudioLoaded?: boolean;
+    hasLyricsLoaded?: boolean;
+    isPredictingTimestamps?: boolean;
+    onPredictTimestamps?: () => void;
     duration?: number;
     currentTime?: number;
     onSeek?: (time: number) => void;
@@ -1018,6 +1022,10 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
     onInfoFontUpload,
     onClearInfoCustomFont,
     hasVideoTrack,
+    hasAudioLoaded = false,
+    hasLyricsLoaded = false,
+    isPredictingTimestamps = false,
+    onPredictTimestamps,
     duration = 0,
     currentTime = 0,
     onSeek,
@@ -2373,6 +2381,28 @@ const RenderSettings: React.FC<RenderSettingsProps> = ({
                                 <RotateCcw size={13} /> {t('Reset')}
                             </button>
                         </div>
+                    </div>
+                </section>
+
+                {/* Offline Timestamp Prediction */}
+                <section className="space-y-3">
+                    <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-2">
+                        <Activity size={14} /> {t('Offline Timestamp Prediction')}
+                    </h3>
+                    <div className="rounded-xl border border-white/10 bg-zinc-800/40 p-3 flex items-center gap-3">
+                        <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold text-zinc-200">{t('Auto Predict Timestamps')}</p>
+                            <p className="text-[10px] text-zinc-500 mt-0.5">{t('Align lyrics to the loaded audio locally; no network or AI service.')}</p>
+                        </div>
+                        <button
+                            onClick={onPredictTimestamps}
+                            disabled={!hasAudioLoaded || !hasLyricsLoaded || isPredictingTimestamps}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/40 border border-amber-400/30 text-amber-200 hover:text-amber-50 text-xs font-semibold transition-all active:scale-95 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={t('Predict timestamps from audio and lyrics')}
+                        >
+                            {isPredictingTimestamps ? <Loader2 size={13} className="animate-spin" /> : <Activity size={13} />}
+                            {isPredictingTimestamps ? t('Predicting...') : t('Auto Predict')}
+                        </button>
                     </div>
                 </section>
 
